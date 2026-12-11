@@ -1,0 +1,24 @@
+/** A slider: [min, max, step]. */
+export type Range = [min: number, max: number, step?: number];
+
+/** Sliders for the body-control settings (sections and fields as in the game's config). */
+export const GESTURE_TUNABLES: Record<'steer' | 'gallop' | 'jump' | 'tracking' | 'detection', Record<string, Range>> = {
+  steer: { fullLeanDegrees: [5, 45, 0.5], curveExponent: [1, 3, 0.1], smoothing: [0.05, 1, 0.05] },
+  gallop: {
+    minAmplitude: [0.005, 0.15, 0.005],
+    adaptiveHysteresis: [0, 0.8, 0.05],
+    halfCyclesAveraged: [2, 12, 1],
+    cadenceMin: [0, 2, 0.05],
+    cadenceFull: [0.8, 4, 0.05],
+    positionSmoothing: [0.1, 1, 0.05],
+    responsePerSecond: [0.5, 10, 0.5],
+  },
+  jump: {
+    minRise: [0.1, 1, 0.01],
+    windowSeconds: [0.2, 1.5, 0.05],
+    confirmFrames: [1, 5, 1],
+    cooldownSeconds: [0.2, 2, 0.05],
+  },
+  tracking: { maxMatchDistance: [0.05, 0.4, 0.01], registerHoldSeconds: [0.2, 3, 0.1] },
+  detection: { minKeypointScore: [0.1, 0.8, 0.05] },
+};

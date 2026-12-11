@@ -1,0 +1,93 @@
+import type { DetectionConfig } from '../camera/poseService.js';
+import type { GallopConfig, JumpConfig, SteerConfig } from '../locomotion/gestureAnalyzer.js';
+import type { TrackingConfig } from '../players/playerTracker.js';
+
+/**
+ * Default settings, equal to Giddy Hop's tuned values.
+ *
+ * The classes read their config objects every frame, so a game passes the same objects to them and to a tuning UI
+ * (e.g. lil-gui with GESTURE_TUNABLES). These constants are shared: clone them (`structuredClone`) if a game
+ * changes values and must not affect other users of the defaults.
+ */
+
+/** Requested webcam size, passed to startCamera(video, width, height, …). */
+export interface CameraConfig {
+  width: number;
+  height: number;
+}
+
+export const DEFAULT_CAMERA: CameraConfig = {
+  width: 1280,
+  height: 720,
+};
+
+export const DEFAULT_DETECTION: DetectionConfig = {
+  /** Keypoints below this confidence are ignored. */
+  minKeypointScore: 0.3,
+  /** Input size for MoveNet MultiPose (multiple of 32). Larger = more accurate, slower. Needs reload. */
+  multiPoseMaxDimension: 256,
+};
+
+export const DEFAULT_TRACKING: TrackingConfig = {
+  /** Max distance (in image widths) over which a person stays assigned to a player. */
+  maxMatchDistance: 0.18,
+  /**
+   * A pose with another MoveNet tracker id is only taken over this close (in image
+   * widths) – MoveNet gave the same child a new id. A neighbouring child is further
+   * away, so a player never jumps to another child (e.g. one who just unregistered).
+   */
+  idChangeMaxDistance: 0.06,
+  /** How fast a player's remembered position follows the person (0..1 per frame). */
+  anchorFollow: 0.3,
+  /** How long an arm (or both arms) must be held up for a gesture: register, ready, back. */
+  registerHoldSeconds: 0.8,
+  /** During registration: a player is removed when not seen for this long. */
+  dropAfterSeconds: 3,
+  /** During registration: someone raising an arm keeps their progress when not detected this long. */
+  candidateKeepSeconds: 0.6,
+  /** Arm up/down changes shorter than this are ignored (wrist missed by the pose model). */
+  armFlickerSeconds: 0.2,
+};
+
+export const DEFAULT_STEER: SteerConfig = {
+  // Steering uses the sideways tilt angle of the upper body (shoulder center vs.
+  // hip center). An angle is independent of body size and camera distance, so
+  // kids and adults steer the same way.
+  /** Tilt at which steering reaches full lock (degrees). */
+  fullLeanDegrees: 26,
+  /**
+   * Shape of the response curve: steer = (tilt / fullLean) ^ exponent.
+   * 1 = linear, 2 = small tilts count very little (6° → 5 %, 12° → 21 %, 18° → 48 %).
+   */
+  curveExponent: 2,
+  /** Smoothing per pose frame (0 = sluggish, 1 = immediate). */
+  smoothing: 0.45,
+};
+
+export const DEFAULT_GALLOP: GallopConfig = {
+  // Speed is driven by the bounce cadence (cycles per second), not by how big the bounce is.
+  /** Up/down movement smaller than this (torso lengths) is always treated as noise. */
+  minAmplitude: 0.03,
+  /** Additionally ignore wiggles smaller than this fraction of the player's own recent bounce size. */
+  adaptiveHysteresis: 0.35,
+  /** Number of recent half cycles whose median gives the cadence (more = steadier, slower to react). */
+  halfCyclesAveraged: 6,
+  /** Cadence (Hz) at which drive starts to rise. */
+  cadenceMin: 0.6,
+  /** Cadence (Hz) for full drive. */
+  cadenceFull: 2.2,
+  /** Smoothing of the vertical position against measurement noise. */
+  positionSmoothing: 0.5,
+  /** How fast the drive value follows the cadence (per second). Lower = steadier. */
+  responsePerSecond: 1.8,
+};
+
+export const DEFAULT_JUMP: JumpConfig = {
+  /** Hips and shoulders must rise this far above the standing height (torso lengths). */
+  minRise: 0.35,
+  /** The standing height is the lowest body position within this time window (s). */
+  windowSeconds: 0.5,
+  /** Number of consecutive pose frames above `minRise` needed (filters single-frame glitches). */
+  confirmFrames: 2,
+  cooldownSeconds: 0.8,
+};
