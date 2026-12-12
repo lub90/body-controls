@@ -2,7 +2,7 @@
 export type Range = [min: number, max: number, step?: number];
 
 /** Sliders for the body-control settings (sections and fields as in the game's config). */
-export const GESTURE_TUNABLES: Record<'steer' | 'gallop' | 'jump' | 'tracking' | 'detection', Record<string, Range>> = {
+export const GESTURE_TUNABLES: Record<'steer' | 'gallop' | 'run' | 'jump' | 'tracking' | 'detection', Record<string, Range>> = {
   steer: { fullLeanDegrees: [5, 45, 0.5], curveExponent: [1, 3, 0.1], smoothing: [0.05, 1, 0.05] },
   gallop: {
     minAmplitude: [0.005, 0.15, 0.005],
@@ -11,6 +11,13 @@ export const GESTURE_TUNABLES: Record<'steer' | 'gallop' | 'jump' | 'tracking' |
     cadenceMin: [0, 2, 0.05],
     cadenceFull: [0.8, 4, 0.05],
     positionSmoothing: [0.1, 1, 0.05],
+    responsePerSecond: [0.5, 10, 0.5],
+  },
+  run: {
+    minKneeLift: [0.03, 0.5, 0.01],
+    stepsAveraged: [2, 12, 1],
+    cadenceMin: [0, 2, 0.05],
+    cadenceFull: [0.5, 4, 0.05],
     responsePerSecond: [0.5, 10, 0.5],
   },
   jump: {

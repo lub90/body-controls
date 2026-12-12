@@ -1,4 +1,4 @@
-import { toDetectedPose, type DetectedPose, type PoseFrame, type RawPose } from '../pose/poseTypes.js';
+import { toDetectedPose, type DetectedPose, type KeypointName, type PoseFrame, type RawPose } from '../pose/poseTypes.js';
 
 export const FRAME_W = 1280;
 export const FRAME_H = 720;
@@ -19,6 +19,10 @@ export interface PersonSpec {
   /** Extra vertical shoulder offset in pixels (simulates rocking towards the camera). */
   shoulderDrop?: number;
   arm?: 'none' | 'left' | 'right' | 'both';
+  /** Knee lift in pixels (positive = left knee up, negative = right knee up); the ankle on that side rises too. */
+  kneeLift?: number;
+  /** Keypoints the model missed in this frame. */
+  hide?: readonly KeypointName[];
   trackId?: number;
 }
 
@@ -31,7 +35,9 @@ export function makePose(spec: PersonSpec): DetectedPose {
   const sw = torso * (spec.shoulderRatio ?? 0.75);
   const x = spec.x;
   const wristUpY = shY - torso;
-  const kp = (name: string, px: number, py: number) => ({ name, x: px, y: py, score: 0.9 });
+  const leftLift = Math.max(0, spec.kneeLift ?? 0);
+  const rightLift = Math.max(0, -(spec.kneeLift ?? 0));
+  const kp = (name: KeypointName, px: number, py: number) => ({ name, x: px, y: py, score: spec.hide?.includes(name) ? 0 : 0.9 });
   const raw: RawPose = {
     id: spec.trackId,
     keypoints: [
@@ -42,8 +48,10 @@ export function makePose(spec: PersonSpec): DetectedPose {
       kp('right_hip', x + sw * 0.35, hipY),
       kp('left_wrist', x - sw * 0.7, spec.arm === 'left' || spec.arm === 'both' ? wristUpY : hipY - 10),
       kp('right_wrist', x + sw * 0.7, spec.arm === 'right' || spec.arm === 'both' ? wristUpY : hipY - 10),
-      kp('left_knee', x - sw * 0.3, hipY + torso * 0.8),
-      kp('right_knee', x + sw * 0.3, hipY + torso * 0.8),
+      kp('left_knee', x - sw * 0.3, hipY + torso * 0.8 - leftLift),
+      kp('right_knee', x + sw * 0.3, hipY + torso * 0.8 - rightLift),
+      kp('left_ankle', x - sw * 0.3, hipY + torso * 1.6 - leftLift),
+      kp('right_ankle', x + sw * 0.3, hipY + torso * 1.6 - rightLift),
     ],
   };
   const pose = toDetectedPose(raw, FRAME_W, FRAME_H, 0.3);

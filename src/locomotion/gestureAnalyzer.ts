@@ -1,4 +1,5 @@
 import { clamp, damp, lerp } from '../pose/math.js';
+import { DEFAULT_RUN } from '../config/defaults.js';
 import { bodyMetrics, type DetectedPose } from '../pose/poseTypes.js';
 import type { PlayerInput } from './playerInput.js';
 
@@ -41,11 +42,30 @@ export interface JumpConfig {
   cooldownSeconds: number;
 }
 
+/** Speed from running on the spot: the knees lift in turn. */
+export interface RunConfig {
+  /** Height difference between the knees (torso lengths) that counts as a step. */
+  minKneeLift: number;
+  /** Number of recent steps whose median gives the cadence. */
+  stepsAveraged: number;
+  /** Cadence (Hz, full left + right cycles) at which drive starts to rise. */
+  cadenceMin: number;
+  /** Cadence (Hz) for full drive. */
+  cadenceFull: number;
+  /** How fast drive follows the cadence (per second). */
+  responsePerSecond: number;
+}
+
+/** How a player moves forward: bouncing / hopping (Giddy Hop's horses) or running on the spot. */
+export type Gait = 'hop' | 'run';
+
 /** Read every frame, so changes (debug panel) take effect at once: pass the live objects, not copies. */
 export interface GestureConfig {
   steer: SteerConfig;
   gallop: GallopConfig;
   jump: JumpConfig;
+  /** Only needed for the `run` gait; missing = DEFAULT_RUN. */
+  run?: RunConfig;
 }
 
 interface HeightSample {
@@ -61,6 +81,17 @@ const PAUSE_HALF_CYCLES = 2;
 /** How fast the remembered bounce size fades when bounces get smaller (per second). */
 const SWING_DECAY = 0.7;
 
+/**
+ * Height difference of the legs in pixels: right knee y − left knee y (image y points down, so positive = left knee
+ * higher). Falls back to the ankles when a knee is missing; null when neither pair is detected.
+ */
+function kneeDifference(pose: DetectedPose): number | null {
+  const k = pose.keypoints;
+  if (k.left_knee && k.right_knee) return k.right_knee.y - k.left_knee.y;
+  if (k.left_ankle && k.right_ankle) return k.right_ankle.y - k.left_ankle.y;
+  return null;
+}
+
 const median = (values: number[]): number => {
   const s = [...values].sort((a, b) => a - b);
   const m = s.length >> 1;
@@ -70,7 +101,8 @@ const median = (values: number[]): number => {
 /**
  * Translates a player's body posture into game input:
  *  - Steer:  sideways tilt angle of the upper body, mapped through a soft curve
- *  - Speed:  bounce cadence = how many up/down cycles per second (rocking or hopping)
+ *  - Speed:  gait `hop`: bounce cadence = how many up/down cycles per second (rocking or hopping);
+ *            gait `run`: running on the spot = how many left + right knee lifts per second
  *  - Jump:   hips and shoulders rise clearly above the recent standing height
  *
  * All quantities are angles, frequencies or measured in torso lengths, so they
@@ -82,8 +114,12 @@ export class GestureAnalyzer {
   drive = 0;
   /** Current sideways tilt of the upper body in degrees (positive = right). */
   leanDegrees = 0;
-  /** Bounce cadence in cycles per second (Hz). */
+  /** Cadence in cycles per second (Hz): bounces (hop) or left + right steps (run). */
   cadence = 0;
+  /** Steps per second while running on the spot (two per cycle); 0 for the hop gait. */
+  stepRate = 0;
+  /** Steps counted since the last reset or gait change. */
+  steps = 0;
   /** Current rise above the recent standing height (torso lengths). */
   rise = 0;
   /** Highest rise since the last reset (helps tuning the jump threshold). */
@@ -106,6 +142,12 @@ export class GestureAnalyzer {
   private swing = 0;
   private turns: number[] = [];
 
+  // Run: times of recent steps (each step is half a cycle) and which knee was up last.
+  private stepTimes: number[] = [];
+  /** +1 = left knee was up last, -1 = right knee, 0 = none yet. */
+  private stepSide: -1 | 0 | 1 = 0;
+  private currentGait: Gait = 'hop';
+
   // Jump: recent heights and trigger state.
   private heights: HeightSample[] = [];
   private framesAbove = 0;
@@ -114,6 +156,17 @@ export class GestureAnalyzer {
   private jumpPending = false;
 
   constructor(private readonly cfg: GestureConfig) {}
+
+  /** How the player moves forward; the game sets it per player. Changing it forgets the cadence so far. */
+  get gait(): Gait {
+    return this.currentGait;
+  }
+
+  set gait(gait: Gait) {
+    if (gait === this.currentGait) return;
+    this.currentGait = gait;
+    this.clearCadence();
+  }
 
   /** Call for every new pose frame; `pose` is null when the player was not detected. */
   update(pose: DetectedPose | null, t: number): void {
@@ -139,7 +192,8 @@ export class GestureAnalyzer {
     // (Dividing absolute positions by a torso length that changes while rocking
     // would make a resting hip look like it moves.)
     this.updateJump(m.hipMid.y, m.shoulderMid.y, this.torso, t);
-    this.trackBounce((m.hipMid.y + m.shoulderMid.y) / 2, this.torso, t, dt);
+    if (this.currentGait === 'run') this.trackSteps(kneeDifference(pose!), this.torso, t);
+    else this.trackBounce((m.hipMid.y + m.shoulderMid.y) / 2, this.torso, t, dt);
     this.updateDrive(t, dt);
   }
 
@@ -158,17 +212,46 @@ export class GestureAnalyzer {
   reset(): void {
     this.steer = 0;
     this.drive = 0;
-    this.cadence = 0;
     this.rise = 0;
     this.peakRise = 0;
-    this.smoothY = null;
-    this.swing = 0;
-    this.turns = [];
+    this.clearCadence();
     this.heights = [];
     this.framesAbove = 0;
     this.jumpArmed = true;
     this.jumpPending = false;
     this.lastJumpAt = Number.NEGATIVE_INFINITY;
+  }
+
+  /** Forgets bounces and steps (drive itself fades out smoothly). */
+  private clearCadence(): void {
+    this.cadence = 0;
+    this.stepRate = 0;
+    this.steps = 0;
+    this.smoothY = null;
+    this.swing = 0;
+    this.turns = [];
+    this.stepTimes = [];
+    this.stepSide = 0;
+  }
+
+  /**
+   * Running on the spot: a step is when one knee is clearly higher than the other, and the knees must alternate,
+   * so a knee held up or jitter around one level counts once. Each step is half a cycle.
+   * `difference` is (right knee y − left knee y) in pixels, positive = left knee up; null = legs not detected.
+   */
+  private trackSteps(difference: number | null, torso: number, t: number): void {
+    if (difference === null) return;
+    const lift = this.runConfig().minKneeLift * torso;
+    const side = difference > lift ? 1 : difference < -lift ? -1 : 0;
+    if (side === 0 || side === this.stepSide) return;
+    this.stepSide = side;
+    this.steps++;
+    this.stepTimes.push(t);
+    if (this.stepTimes.length > this.runConfig().stepsAveraged + 1) this.stepTimes.shift();
+  }
+
+  private runConfig(): RunConfig {
+    return this.cfg.run ?? DEFAULT_RUN;
   }
 
   /** Soft response curve: small tilts count very little, then steering rises smoothly. */
@@ -219,11 +302,13 @@ export class GestureAnalyzer {
    * pause (much longer than a typical half cycle) lets the cadence fade out.
    */
   private updateDrive(t: number, dt: number): void {
-    const g = this.cfg.gallop;
-    const last = this.turns[this.turns.length - 1];
+    const running = this.currentGait === 'run';
+    const g = running ? this.runConfig() : this.cfg.gallop;
+    const turns = running ? this.stepTimes : this.turns;
+    const last = turns[turns.length - 1];
     let cadence = 0;
-    if (this.turns.length >= 2 && t - last < CADENCE_TIMEOUT) {
-      const halves = this.turns.slice(1).map((turn, i) => turn - this.turns[i]);
+    if (turns.length >= 2 && t - last < CADENCE_TIMEOUT) {
+      const halves = turns.slice(1).map((turn, i) => turn - turns[i]);
       const typicalHalf = Math.max(median(halves), 0.05);
       cadence = 0.5 / typicalHalf;
       // Continuous fade-out once the pause is clearly longer than usual.
@@ -231,8 +316,12 @@ export class GestureAnalyzer {
       const elapsed = t - last;
       if (elapsed > pauseLimit) cadence *= pauseLimit / elapsed;
     }
-    if (this.turns.length > 0 && t - last >= CADENCE_TIMEOUT) this.turns = [];
+    if (turns.length > 0 && t - last >= CADENCE_TIMEOUT) {
+      if (running) this.stepTimes = [];
+      else this.turns = [];
+    }
     this.cadence = cadence;
+    this.stepRate = running ? cadence * 2 : 0;
     const target = clamp((cadence - g.cadenceMin) / (g.cadenceFull - g.cadenceMin), 0, 1);
     this.drive = damp(this.drive, target, g.responsePerSecond, dt);
   }

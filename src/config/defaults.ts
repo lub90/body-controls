@@ -1,5 +1,5 @@
 import type { DetectionConfig } from '../camera/poseService.js';
-import type { GallopConfig, JumpConfig, SteerConfig } from '../locomotion/gestureAnalyzer.js';
+import type { GallopConfig, JumpConfig, RunConfig, SteerConfig } from '../locomotion/gestureAnalyzer.js';
 import type { TrackingConfig } from '../players/playerTracker.js';
 
 /**
@@ -90,4 +90,18 @@ export const DEFAULT_JUMP: JumpConfig = {
   /** Number of consecutive pose frames above `minRise` needed (filters single-frame glitches). */
   confirmFrames: 2,
   cooldownSeconds: 0.8,
+};
+
+export const DEFAULT_RUN: RunConfig = {
+  // Running on the spot: speed from how often the knees lift in turn. First guesses, to be tuned with recordings.
+  /** One knee must be this much higher than the other (torso lengths) for a step. */
+  minKneeLift: 0.15,
+  /** Number of recent steps whose median gives the cadence. */
+  stepsAveraged: 6,
+  /** Cadence (Hz, full left + right cycles) at which drive starts to rise. */
+  cadenceMin: 0.5,
+  /** Cadence (Hz) for full drive. */
+  cadenceFull: 1.6,
+  /** How fast the drive value follows the cadence (per second). */
+  responsePerSecond: 2.5,
 };
