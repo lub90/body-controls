@@ -122,3 +122,40 @@ describe('GestureAnalyzer – running on the spot', () => {
     expect(g.drive).toBeGreaterThan(0.5);
   });
 });
+
+/** Deterministic pseudo-random jitter like real keypoint noise, in [-0.5, 0.5). */
+function noise(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    return s / 0x7fffffff - 0.5;
+  };
+}
+
+describe('GestureAnalyzer – running on the spot with keypoint noise', () => {
+  it('does not walk a small, far-away child who stands still while the knees jitter', () => {
+    const r = noise(7);
+    // Torso 60 px, ±12 px of jitter on the knee difference every frame (MoveNet at 256 px input, child far away).
+    const { g } = feed(10, () => ({ x: 640, torso: 60, kneeLift: r() * 24 }), runner());
+    expect(g.drive).toBeLessThan(0.1);
+  });
+
+  it('does not walk a close child who stands still with strong jitter', () => {
+    const r = noise(11);
+    const { g } = feed(10, () => ({ x: 640, torso: 120, kneeLift: r() * 56 }), runner());
+    expect(g.drive).toBeLessThan(0.1);
+  });
+
+  it('still runs through the same jitter when the knees really lift in turn', () => {
+    const r = noise(3);
+    const spec = running(1.2, 0.4, 60);
+    const { g } = feed(5, (t) => ({ ...spec(t), kneeLift: spec(t).kneeLift! + r() * 24 }), runner());
+    expect(g.drive).toBeGreaterThan(0.5);
+    expect(g.cadence).toBeCloseTo(1.2, 0);
+  });
+
+  it('still counts fast running (1.6 Hz) with the filter', () => {
+    const { g } = feed(4, running(1.6), runner());
+    expect(g.cadence).toBeCloseTo(1.6, 1);
+  });
+});

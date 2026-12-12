@@ -96,6 +96,10 @@ export const DEFAULT_RUN: RunConfig = {
   // Running on the spot: speed from how often the knees lift in turn. First guesses, to be tuned with recordings.
   /** One knee must be this much higher than the other (torso lengths) for a step. */
   minKneeLift: 0.15,
+  /** Smoothing of the knee difference per pose frame against keypoint jitter (0 = sluggish, 1 = raw). */
+  smoothing: 0.5,
+  /** A knee must stay up this many pose frames in a row before it counts as a step. */
+  confirmFrames: 2,
   /** Number of recent steps whose median gives the cadence. */
   stepsAveraged: 6,
   /** Cadence (Hz, full left + right cycles) at which drive starts to rise. */
@@ -105,3 +109,20 @@ export const DEFAULT_RUN: RunConfig = {
   /** How fast the drive value follows the cadence (per second). */
   responsePerSecond: 2.5,
 };
+
+/**
+ * All body-control settings in one fresh object (a deep copy of the defaults), sections as the classes read them:
+ * pass `config.tracking` to the PlayerTracker, the whole object to GestureAnalyzer, the sections to a tuning UI.
+ */
+export function defaultBodyControlsConfig() {
+  return structuredClone({
+    tracking: DEFAULT_TRACKING,
+    detection: DEFAULT_DETECTION,
+    steer: DEFAULT_STEER,
+    gallop: DEFAULT_GALLOP,
+    run: DEFAULT_RUN,
+    jump: DEFAULT_JUMP,
+  });
+}
+
+export type BodyControlsConfig = ReturnType<typeof defaultBodyControlsConfig>;

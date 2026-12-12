@@ -15,6 +15,8 @@ export const GESTURE_TUNABLES: Record<'steer' | 'gallop' | 'run' | 'jump' | 'tra
   },
   run: {
     minKneeLift: [0.03, 0.5, 0.01],
+    smoothing: [0.1, 1, 0.05],
+    confirmFrames: [1, 5, 1],
     stepsAveraged: [2, 12, 1],
     cadenceMin: [0, 2, 0.05],
     cadenceFull: [0.5, 4, 0.05],

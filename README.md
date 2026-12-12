@@ -21,7 +21,7 @@ the browser, and the camera picture never leaves the device.
 The package is installed straight from GitHub by tag (it is not on the npm registry):
 
 ```sh
-npm install github:lub90/body-controls#v0.2.0
+npm install github:lub90/body-controls#v0.3.0
 ```
 
 npm builds the package on install (`prepare` script). Newer npm versions list it as an install script to review:
@@ -99,12 +99,12 @@ pass the same objects to the classes and to a tuning UI (e.g. lil-gui with `GEST
 effect at once. The `DEFAULT_*` constants are Giddy Hop's tuned values; clone them if you change values:
 
 ```ts
-import { DEFAULT_GALLOP, DEFAULT_JUMP, DEFAULT_RUN, DEFAULT_STEER, DEFAULT_TRACKING } from 'body-controls/config';
+import { defaultBodyControlsConfig } from 'body-controls/config';
 import { GestureAnalyzer } from 'body-controls/locomotion';
 import { PlayerTracker } from 'body-controls/players';
 import { Lobby } from 'body-controls/menu';
 
-const config = structuredClone({ tracking: DEFAULT_TRACKING, steer: DEFAULT_STEER, gallop: DEFAULT_GALLOP, run: DEFAULT_RUN, jump: DEFAULT_JUMP });
+const config = defaultBodyControlsConfig(); // a fresh deep copy of all DEFAULT_* sections
 const tracker = new PlayerTracker({ tracking: config.tracking, maxPlayers: 4, analyzer: () => new GestureAnalyzer(config) });
 const lobby = new Lobby(tracker);
 
@@ -119,7 +119,9 @@ Each player's `GestureAnalyzer` has a `gait`, set by the game (not a player sett
 
 - `hop` (default, Giddy Hop): speed from the up/down bounce cadence of the body.
 - `run`: speed from running on the spot: the knees (or, when missed, the ankles) lift in turn; two steps are one
-  cycle. Settings in `config.run` (`DEFAULT_RUN`); without a `run` section the defaults apply.
+  cycle. The knee difference is smoothed and a knee must stay up for `confirmFrames` frames, so keypoint jitter on a
+  child standing still does not count as steps. Settings in `config.run` (`DEFAULT_RUN`); without a `run` section the
+  defaults apply.
 
 Steering and jumping work the same in both. Changing the gait forgets the cadence so far; `stepRate` and `steps` help
 tuning.
@@ -138,12 +140,12 @@ Every entry point is ESM with type declarations.
 | `body-controls/players` | `PlayerTracker` (sign-in by raising an arm, matching, drop-out; modes `register`, `loading`, `play`), `ArmGestureDetector`; types `PlayerSlot`, `SlotEvent`, `Candidate`, `PoseAnalyzer`, `TrackerOptions`, `TrackingConfig`, `TrackerMode`, `SlotKind`, `ArmAction` |
 | `body-controls/menu` | `Lobby` (ready, take back, leave, start and cancel loading), `LobbyCommand` |
 | `body-controls/locomotion` | `GestureAnalyzer` (lean → steer, hopping or running cadence → drive, jump; `gait`), `mergeInputs`, `NEUTRAL_INPUT`; types `PlayerInput`, `Gait`, `GestureConfig`, `SteerConfig`, `GallopConfig`, `RunConfig`, `JumpConfig` |
-| `body-controls/keys` | `KeyboardInput`, `KEY_BINDINGS`, `KeyBinding` |
+| `body-controls/keys` | `KeyboardInput`, `KEY_BINDINGS`, `readPlayerInputs` (body + keys per player), `KeyBinding` |
 | `body-controls/camera` | `startCamera`, `stopCamera`, `listCameras`, `activeCameraId`, `chooseCamera`, `PoseService`, `moveNetLoader`; types `CameraInfo`, `MoveNetFiles`, `DetectionConfig` |
 | `body-controls/ui` | `CameraView`, `placeLabel`, `placeRing`, `cardStatus`, `slotCards`, `gestureHints`, `cameraArea`, `RiderPortraits`, `portraitCrop`, `followCrop`, `splitLayout`; types `CardStatus`, `SignInPlayer`, `CropRect`, `Rect`, `SplitLayout` |
 | `body-controls/debug` | `GESTURE_TUNABLES` (slider ranges for the body-control settings), `Range` |
 | `body-controls/texts` | `TEXTS_EN`, `TEXTS_DE`, `bodyControlsTexts` |
-| `body-controls/config` | `DEFAULT_TRACKING`, `DEFAULT_DETECTION`, `DEFAULT_STEER`, `DEFAULT_GALLOP`, `DEFAULT_RUN`, `DEFAULT_JUMP`, `DEFAULT_CAMERA`, `CameraConfig` |
+| `body-controls/config` | `DEFAULT_TRACKING`, `DEFAULT_DETECTION`, `DEFAULT_STEER`, `DEFAULT_GALLOP`, `DEFAULT_RUN`, `DEFAULT_JUMP`, `DEFAULT_CAMERA`, `defaultBodyControlsConfig()`, `BodyControlsConfig`, `CameraConfig` |
 | `body-controls/testing` | For the game's own tests: `makePose`, `makeFrame`, `simulate`, `FRAME_W`, `FRAME_H`, `POSE_FPS`, `PersonSpec`, `newTracker`, `feed` |
 | `body-controls/vite` | `bodyControlsAliases()` |
 

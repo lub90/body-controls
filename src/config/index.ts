@@ -6,5 +6,7 @@ export {
   DEFAULT_RUN,
   DEFAULT_STEER,
   DEFAULT_TRACKING,
+  defaultBodyControlsConfig,
+  type BodyControlsConfig,
   type CameraConfig,
 } from './defaults.js';

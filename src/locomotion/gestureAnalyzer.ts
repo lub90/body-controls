@@ -46,6 +46,10 @@ export interface JumpConfig {
 export interface RunConfig {
   /** Height difference between the knees (torso lengths) that counts as a step. */
   minKneeLift: number;
+  /** Smoothing of the knee difference per pose frame against keypoint jitter (0 = sluggish, 1 = raw). */
+  smoothing: number;
+  /** Consecutive pose frames a knee must stay up before it counts as a step. */
+  confirmFrames: number;
   /** Number of recent steps whose median gives the cadence. */
   stepsAveraged: number;
   /** Cadence (Hz, full left + right cycles) at which drive starts to rise. */
@@ -146,6 +150,11 @@ export class GestureAnalyzer {
   private stepTimes: number[] = [];
   /** +1 = left knee was up last, -1 = right knee, 0 = none yet. */
   private stepSide: -1 | 0 | 1 = 0;
+  /** Smoothed knee difference in pixels; null until the legs are seen. */
+  private smoothKnees: number | null = null;
+  /** The side currently above the threshold and for how many frames in a row. */
+  private upSide: -1 | 0 | 1 = 0;
+  private upFrames = 0;
   private currentGait: Gait = 'hop';
 
   // Jump: recent heights and trigger state.
@@ -232,18 +241,26 @@ export class GestureAnalyzer {
     this.turns = [];
     this.stepTimes = [];
     this.stepSide = 0;
+    this.smoothKnees = null;
+    this.upSide = 0;
+    this.upFrames = 0;
   }
 
   /**
    * Running on the spot: a step is when one knee is clearly higher than the other, and the knees must alternate,
-   * so a knee held up or jitter around one level counts once. Each step is half a cycle.
+   * so a knee held up or jitter around one level counts once. Each step is half a cycle. Against keypoint jitter the
+   * difference is smoothed and a knee must stay up for a few frames: a child standing still does not walk.
    * `difference` is (right knee y − left knee y) in pixels, positive = left knee up; null = legs not detected.
    */
   private trackSteps(difference: number | null, torso: number, t: number): void {
     if (difference === null) return;
-    const lift = this.runConfig().minKneeLift * torso;
-    const side = difference > lift ? 1 : difference < -lift ? -1 : 0;
-    if (side === 0 || side === this.stepSide) return;
+    const run = this.runConfig();
+    this.smoothKnees = this.smoothKnees === null ? difference : lerp(this.smoothKnees, difference, run.smoothing);
+    const lift = run.minKneeLift * torso;
+    const side = this.smoothKnees > lift ? 1 : this.smoothKnees < -lift ? -1 : 0;
+    this.upFrames = side !== 0 && side === this.upSide ? this.upFrames + 1 : 1;
+    this.upSide = side;
+    if (side === 0 || side === this.stepSide || this.upFrames < run.confirmFrames) return;
     this.stepSide = side;
     this.steps++;
     this.stepTimes.push(t);
