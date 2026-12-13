@@ -15,7 +15,7 @@ describe('KeyboardInput – fallback controls', () => {
     const k = new KeyboardInput();
     k.press('KeyW');
     k.press('KeyD');
-    expect(k.read(0)).toEqual({ drive: 1, steer: 1, jump: false });
+    expect(k.read(0)).toEqual({ drive: 1, steer: 1, jump: false, action: null });
     k.release('KeyD');
     k.press('KeyA');
     expect(k.read(0)?.steer).toBe(-1);
@@ -37,15 +37,15 @@ describe('KeyboardInput – fallback controls', () => {
 });
 
 describe('mergeInputs', () => {
-  const body = { drive: 0.4, steer: 0.3, jump: false };
+  const body = { drive: 0.4, steer: 0.3, jump: false, action: null };
 
   it('uses the body input when no keys are pressed', () => {
     expect(mergeInputs(body, null)).toEqual(body);
   });
 
   it('keyboard steering overrides, speed takes the maximum, jumps combine', () => {
-    expect(mergeInputs(body, { drive: 1, steer: -1, jump: true })).toEqual({ drive: 1, steer: -1, jump: true });
-    expect(mergeInputs(body, { drive: 0, steer: 0, jump: false })).toEqual(body);
+    expect(mergeInputs(body, { drive: 1, steer: -1, jump: true, action: null })).toEqual({ drive: 1, steer: -1, jump: true, action: null });
+    expect(mergeInputs(body, { drive: 0, steer: 0, jump: false, action: null })).toEqual(body);
   });
 });
 

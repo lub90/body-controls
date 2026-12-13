@@ -31,3 +31,19 @@ export const GESTURE_TUNABLES: Record<'steer' | 'gallop' | 'run' | 'jump' | 'tra
   tracking: { maxMatchDistance: [0.05, 0.4, 0.01], registerHoldSeconds: [0.2, 3, 0.1] },
   detection: { minKeypointScore: [0.1, 0.8, 0.05] },
 };
+
+/** Sliders for the bite and hit settings, the sections of `config.actions`. */
+export const ACTION_TUNABLES: Record<'bite' | 'hit', Record<string, Range>> = {
+  bite: {
+    openRatio: [0.4, 2, 0.05],
+    closeRatio: [0.1, 0.8, 0.05],
+    windowSeconds: [0.1, 1, 0.05],
+    cooldownSeconds: [0.1, 2, 0.05],
+  },
+  hit: {
+    minSpeed: [0.5, 6, 0.1],
+    minElbowAngle: [90, 180, 5],
+    windowSeconds: [0.04, 0.3, 0.02],
+    cooldownSeconds: [0.1, 2, 0.05],
+  },
+};

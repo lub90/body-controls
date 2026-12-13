@@ -6,6 +6,7 @@ Body controls for webcam games: children play with their whole body in front of 
 - Player tracking: sign in by holding one arm up, stable identities, drop-out when someone walks away
 - Menu gestures: hold **one arm** up = confirm / ready, hold **both arms** up = back
 - Locomotion: steering by leaning sideways, speed from the hopping cadence or from running on the spot, jumping
+- Actions: bite (both hands snap together) and hit (a fast straight arm), one frame each, with keys too
 - Keyboard players (for testing without a camera)
 - Sign-in UI parts: camera view with skeletons and progress rings, player cards, gesture hints, "that's you" portraits,
   split-screen layout
@@ -130,6 +131,28 @@ tuning.
 for (const slot of tracker.slots) slot.gestures.gait = slot.number === 0 ? 'run' : 'hop';
 ```
 
+## Actions: bite and hit
+
+`PlayerInput.action` is a `PlayerAction` (`{ kind: 'bite' | 'hit', direction: 'left' | 'right' | 'front' }`) for
+exactly one frame, else `null` (`GestureAnalyzer.consumeAction()`, or `read()`). Directions are as the player sees
+them in the mirrored picture.
+
+- **Bite**: both wrists at chest height in front of the torso go from apart (`openRatio`, 0.9 shoulder widths) to
+  together (`closeRatio`, 0.35) within `windowSeconds` (0.35 s). A slow clap is no bite; holding the hands together
+  bites once. Direction always `front`.
+- **Hit**: one wrist moves faster than `minSpeed` (1.6 torso lengths per second, measured relative to the shoulders
+  over `windowSeconds`, 0.1 s) while it is above the belly and the elbow is nearly straight (`minElbowAngle`, 150°;
+  without a detected elbow, an arm reaching 0.85 torso lengths counts as straight). The other hand must be clearly
+  slower (so a clap is no hit). Sideways movement hits `left` / `right`, upwards `front`; moving down is no hit. A
+  lean, a jump or running moves the whole body and is no hit.
+- Each has a cooldown (`cooldownSeconds`, 0.4 s). Settings in `config.actions.bite` / `config.actions.hit`
+  (`DEFAULT_ACTIONS`, sliders in `ACTION_TUNABLES`), read live; without an `actions` section the defaults apply.
+- Keys (direction `front`): player 1 Q / E (bite / hit), player 2 U / O, player 3 . / -, player 4 numpad 7 / 9.
+  `KeyBinding.bite` and `hit` are optional, so custom bindings without them keep working.
+- `mergeInputs` takes the body's action, else the keys'. `handGap` and `wristSpeed` on the analyzer help tuning.
+
+Games that do not use actions can ignore the field; nothing else changes.
+
 ## API overview
 
 Every entry point is ESM with type declarations.
@@ -139,13 +162,13 @@ Every entry point is ESM with type declarations.
 | `body-controls/pose` | `KEYPOINT_NAMES`, `SKELETON_EDGES`, `EMPTY_FRAME`, `toDetectedPose`, `bodyMetrics`, `raisedArmCount`, `isArmRaised`; types `DetectedPose`, `PoseFrame`, `Keypoint`, `KeypointName`, `RawPose`, `BodyMetrics`; math `clamp`, `lerp`, `damp`, `approach`, `distance`, `midpoint`, `Point`; `escapeHtml`; type `Translate` |
 | `body-controls/players` | `PlayerTracker` (sign-in by raising an arm, matching, drop-out; modes `register`, `loading`, `play`), `ArmGestureDetector`; types `PlayerSlot`, `SlotEvent`, `Candidate`, `PoseAnalyzer`, `TrackerOptions`, `TrackingConfig`, `TrackerMode`, `SlotKind`, `ArmAction` |
 | `body-controls/menu` | `Lobby` (ready, take back, leave, start and cancel loading), `LobbyCommand` |
-| `body-controls/locomotion` | `GestureAnalyzer` (lean → steer, hopping or running cadence → drive, jump; `gait`), `mergeInputs`, `NEUTRAL_INPUT`; types `PlayerInput`, `Gait`, `GestureConfig`, `SteerConfig`, `GallopConfig`, `RunConfig`, `JumpConfig` |
+| `body-controls/locomotion` | `GestureAnalyzer` (lean → steer, hopping or running cadence → drive, jump; `gait`; bite and hit → `action`), `ActionDetector`, `mergeInputs`, `NEUTRAL_INPUT`; types `PlayerInput`, `PlayerAction`, `Gait`, `GestureConfig`, `SteerConfig`, `GallopConfig`, `RunConfig`, `JumpConfig`, `ActionsConfig`, `BiteConfig`, `HitConfig` |
 | `body-controls/keys` | `KeyboardInput`, `KEY_BINDINGS`, `readPlayerInputs` (body + keys per player), `KeyBinding` |
 | `body-controls/camera` | `startCamera`, `stopCamera`, `listCameras`, `activeCameraId`, `chooseCamera`, `PoseService`, `moveNetLoader`; types `CameraInfo`, `MoveNetFiles`, `DetectionConfig` |
 | `body-controls/ui` | `CameraView`, `placeLabel`, `placeRing`, `cardStatus`, `slotCards`, `gestureHints`, `cameraArea`, `RiderPortraits`, `portraitCrop`, `followCrop`, `splitLayout`; types `CardStatus`, `SignInPlayer`, `CropRect`, `Rect`, `SplitLayout` |
-| `body-controls/debug` | `GESTURE_TUNABLES` (slider ranges for the body-control settings), `Range` |
+| `body-controls/debug` | `GESTURE_TUNABLES` (slider ranges for the body-control settings), `ACTION_TUNABLES` (for `config.actions`), `Range` |
 | `body-controls/texts` | `TEXTS_EN`, `TEXTS_DE`, `bodyControlsTexts` |
-| `body-controls/config` | `DEFAULT_TRACKING`, `DEFAULT_DETECTION`, `DEFAULT_STEER`, `DEFAULT_GALLOP`, `DEFAULT_RUN`, `DEFAULT_JUMP`, `DEFAULT_CAMERA`, `defaultBodyControlsConfig()`, `BodyControlsConfig`, `CameraConfig` |
+| `body-controls/config` | `DEFAULT_TRACKING`, `DEFAULT_DETECTION`, `DEFAULT_STEER`, `DEFAULT_GALLOP`, `DEFAULT_RUN`, `DEFAULT_JUMP`, `DEFAULT_ACTIONS`, `DEFAULT_CAMERA`, `defaultBodyControlsConfig()`, `BodyControlsConfig`, `CameraConfig` |
 | `body-controls/testing` | For the game's own tests: `makePose`, `makeFrame`, `simulate`, `FRAME_W`, `FRAME_H`, `POSE_FPS`, `PersonSpec`, `newTracker`, `feed` |
 | `body-controls/vite` | `bodyControlsAliases()` |
 

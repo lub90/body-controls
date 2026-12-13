@@ -58,10 +58,10 @@ function attached() {
 describe('KEY_BINDINGS – exact table', () => {
   it('is the four-player layout WASD / IJKL / arrows / numpad', () => {
     expect(KEY_BINDINGS).toEqual([
-      { gallop: 'KeyW', left: 'KeyA', right: 'KeyD', jump: 'KeyS' },
-      { gallop: 'KeyI', left: 'KeyJ', right: 'KeyL', jump: 'KeyK' },
-      { gallop: 'ArrowUp', left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowDown' },
-      { gallop: 'Numpad8', left: 'Numpad4', right: 'Numpad6', jump: 'Numpad5' },
+      { gallop: 'KeyW', left: 'KeyA', right: 'KeyD', jump: 'KeyS', bite: 'KeyQ', hit: 'KeyE' },
+      { gallop: 'KeyI', left: 'KeyJ', right: 'KeyL', jump: 'KeyK', bite: 'KeyU', hit: 'KeyO' },
+      { gallop: 'ArrowUp', left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowDown', bite: 'Period', hit: 'Slash' },
+      { gallop: 'Numpad8', left: 'Numpad4', right: 'Numpad6', jump: 'Numpad5', bite: 'Numpad7', hit: 'Numpad9' },
     ]);
   });
 });
@@ -88,7 +88,7 @@ describe('KeyboardInput.attach – event wiring', () => {
     const e = key('KeyD');
     target.fire('keydown', e);
     expect(e.preventDefault).toHaveBeenCalledTimes(1);
-    expect(k.read(0)).toEqual({ drive: 0, steer: 1, jump: false });
+    expect(k.read(0)).toEqual({ drive: 0, steer: 1, jump: false, action: null });
   });
 
   it.each([
@@ -126,7 +126,7 @@ describe('KeyboardInput.attach – event wiring', () => {
 
   it('preventDefault only for bound keys', () => {
     const { target } = attached();
-    const unbound = key('KeyQ');
+    const unbound = key('KeyZ');
     target.fire('keydown', unbound);
     expect(unbound.preventDefault).not.toHaveBeenCalled();
     for (const code of ['KeyW', 'KeyJ', 'ArrowDown', 'Numpad6']) {
@@ -165,7 +165,7 @@ describe('KeyboardInput.attach – event wiring', () => {
     target.fire('keydown', key('KeyA'));
     target.fire('keydown', key('KeyS'));
     target.fire('blur');
-    expect(k.read(0)).toEqual({ drive: 0, steer: 0, jump: true });
+    expect(k.read(0)).toEqual({ drive: 0, steer: 0, jump: true, action: null });
     expect(k.read(0)).toBeNull();
   });
 });
@@ -174,16 +174,16 @@ describe('KeyboardInput.read – current semantics', () => {
   it('player 4 uses the numpad in all four directions', () => {
     const k = new KeyboardInput();
     k.press('Numpad8');
-    expect(k.read(3)).toEqual({ drive: 1, steer: 0, jump: false });
+    expect(k.read(3)).toEqual({ drive: 1, steer: 0, jump: false, action: null });
     k.press('Numpad4');
-    expect(k.read(3)).toEqual({ drive: 1, steer: -1, jump: false });
+    expect(k.read(3)).toEqual({ drive: 1, steer: -1, jump: false, action: null });
     k.release('Numpad4');
     k.press('Numpad6');
-    expect(k.read(3)).toEqual({ drive: 1, steer: 1, jump: false });
+    expect(k.read(3)).toEqual({ drive: 1, steer: 1, jump: false, action: null });
     k.release('Numpad8');
     k.release('Numpad6');
     k.press('Numpad5');
-    expect(k.read(3)).toEqual({ drive: 0, steer: 0, jump: true });
+    expect(k.read(3)).toEqual({ drive: 0, steer: 0, jump: true, action: null });
     expect(k.read(3)).toBeNull();
     // Numpad keys never affect the other players.
     expect(k.read(0)).toBeNull();
@@ -197,7 +197,7 @@ describe('KeyboardInput.read – current semantics', () => {
     k.press('KeyD');
     expect(k.read(0)).toBeNull();
     k.press('KeyW');
-    expect(k.read(0)).toEqual({ drive: 1, steer: 0, jump: false });
+    expect(k.read(0)).toEqual({ drive: 1, steer: 0, jump: false, action: null });
   });
 
   it('out-of-range player indices read null', () => {
@@ -212,7 +212,7 @@ describe('KeyboardInput.read – current semantics', () => {
     const k = new KeyboardInput();
     k.press('KeyK');
     k.release('KeyK');
-    expect(k.read(1)).toEqual({ drive: 0, steer: 0, jump: true });
+    expect(k.read(1)).toEqual({ drive: 0, steer: 0, jump: true, action: null });
     expect(k.read(1)).toBeNull();
   });
 
@@ -230,8 +230,8 @@ describe('KeyboardInput.read – current semantics', () => {
     const k = new KeyboardInput();
     k.press('KeyW');
     k.press('KeyS');
-    expect(k.read(0)).toEqual({ drive: 1, steer: 0, jump: true });
-    expect(k.read(0)).toEqual({ drive: 1, steer: 0, jump: false });
+    expect(k.read(0)).toEqual({ drive: 1, steer: 0, jump: true, action: null });
+    expect(k.read(0)).toEqual({ drive: 1, steer: 0, jump: false, action: null });
   });
 
   it('custom bindings replace the defaults', () => {
@@ -239,29 +239,31 @@ describe('KeyboardInput.read – current semantics', () => {
     k.press('KeyW');
     expect(k.read(0)).toBeNull();
     k.press('KeyZ');
-    expect(k.read(0)).toEqual({ drive: 1, steer: 0, jump: false });
+    expect(k.read(0)).toEqual({ drive: 1, steer: 0, jump: false, action: null });
     expect(k.read(1)).toBeNull();
   });
 });
 
 describe('playerInput – constants and merging', () => {
   it('NEUTRAL_INPUT is drive 0, steer 0, no jump', () => {
-    expect(NEUTRAL_INPUT).toEqual({ drive: 0, steer: 0, jump: false });
+    expect(NEUTRAL_INPUT).toEqual({ drive: 0, steer: 0, jump: false, action: null });
   });
 
   it('keyboard steer 0 falls back to the body steer even when keys are in use', () => {
-    expect(mergeInputs({ drive: 0.2, steer: -0.7, jump: false }, { drive: 1, steer: 0, jump: false })).toEqual({
+    expect(mergeInputs({ drive: 0.2, steer: -0.7, jump: false, action: null }, { drive: 1, steer: 0, jump: false, action: null })).toEqual({
       drive: 1,
       steer: -0.7,
       jump: false,
+      action: null,
     });
   });
 
   it('a body jump survives a keyboard input without jump', () => {
-    expect(mergeInputs({ drive: 0.5, steer: 0, jump: true }, { drive: 0, steer: 1, jump: false })).toEqual({
+    expect(mergeInputs({ drive: 0.5, steer: 0, jump: true, action: null }, { drive: 0, steer: 1, jump: false, action: null })).toEqual({
       drive: 0.5,
       steer: 1,
       jump: true,
+      action: null,
     });
   });
 });

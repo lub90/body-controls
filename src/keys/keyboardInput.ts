@@ -1,18 +1,22 @@
-import type { PlayerInput } from '../locomotion/playerInput.js';
+import type { PlayerAction, PlayerInput } from '../locomotion/playerInput.js';
 
 export interface KeyBinding {
   gallop: string;
   left: string;
   right: string;
   jump: string;
+  /** Optional: bindings without it have no bite key. */
+  bite?: string;
+  /** Optional: bindings without it have no hit key. */
+  hit?: string;
 }
 
 /** Keyboard fallback for testing without a camera (KeyboardEvent.code). */
 export const KEY_BINDINGS: readonly KeyBinding[] = [
-  { gallop: 'KeyW', left: 'KeyA', right: 'KeyD', jump: 'KeyS' },
-  { gallop: 'KeyI', left: 'KeyJ', right: 'KeyL', jump: 'KeyK' },
-  { gallop: 'ArrowUp', left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowDown' },
-  { gallop: 'Numpad8', left: 'Numpad4', right: 'Numpad6', jump: 'Numpad5' },
+  { gallop: 'KeyW', left: 'KeyA', right: 'KeyD', jump: 'KeyS', bite: 'KeyQ', hit: 'KeyE' },
+  { gallop: 'KeyI', left: 'KeyJ', right: 'KeyL', jump: 'KeyK', bite: 'KeyU', hit: 'KeyO' },
+  { gallop: 'ArrowUp', left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowDown', bite: 'Period', hit: 'Slash' },
+  { gallop: 'Numpad8', left: 'Numpad4', right: 'Numpad6', jump: 'Numpad5', bite: 'Numpad7', hit: 'Numpad9' },
 ];
 
 /**
@@ -22,6 +26,8 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
 export class KeyboardInput {
   private readonly down = new Set<string>();
   private readonly jumpQueued = new Set<number>();
+  /** The last bite or hit key pressed per player and not read yet. */
+  private readonly actionQueued = new Map<number, PlayerAction>();
 
   constructor(private readonly bindings: readonly KeyBinding[] = KEY_BINDINGS) {}
 
@@ -47,6 +53,8 @@ export class KeyboardInput {
     this.down.add(code);
     this.bindings.forEach((b, i) => {
       if (b.jump === code) this.jumpQueued.add(i);
+      if (b.bite === code) this.actionQueued.set(i, { kind: 'bite', direction: 'front' });
+      if (b.hit === code) this.actionQueued.set(i, { kind: 'hit', direction: 'front' });
     });
   }
 
@@ -59,13 +67,17 @@ export class KeyboardInput {
     const b = this.bindings[index];
     if (!b) return null;
     const jump = this.jumpQueued.delete(index);
+    const action = this.actionQueued.get(index) ?? null;
+    this.actionQueued.delete(index);
     const gallop = this.down.has(b.gallop);
     const steer = (this.down.has(b.right) ? 1 : 0) - (this.down.has(b.left) ? 1 : 0);
-    if (!gallop && steer === 0 && !jump) return null;
-    return { drive: gallop ? 1 : 0, steer, jump };
+    if (!gallop && steer === 0 && !jump && !action) return null;
+    return { drive: gallop ? 1 : 0, steer, jump, action };
   }
 
   private isBound(code: string): boolean {
-    return this.bindings.some((b) => b.gallop === code || b.left === code || b.right === code || b.jump === code);
+    return this.bindings.some(
+      (b) => b.gallop === code || b.left === code || b.right === code || b.jump === code || b.bite === code || b.hit === code,
+    );
   }
 }

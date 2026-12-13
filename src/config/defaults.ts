@@ -1,5 +1,6 @@
 import type { DetectionConfig } from '../camera/poseService.js';
 import type { GallopConfig, JumpConfig, RunConfig, SteerConfig } from '../locomotion/gestureAnalyzer.js';
+import type { ActionsConfig } from '../locomotion/actionDetector.js';
 import type { TrackingConfig } from '../players/playerTracker.js';
 
 /**
@@ -110,6 +111,28 @@ export const DEFAULT_RUN: RunConfig = {
   responsePerSecond: 2.5,
 };
 
+export const DEFAULT_ACTIONS: ActionsConfig = {
+  // One-frame actions. First guesses, to be tuned with recordings.
+  bite: {
+    /** The hands count as apart above this distance (shoulder widths). */
+    openRatio: 0.9,
+    /** The hands count as together below this distance (shoulder widths). */
+    closeRatio: 0.35,
+    /** From apart to together within this time (s); a slower clap is no bite. */
+    windowSeconds: 0.35,
+    cooldownSeconds: 0.4,
+  },
+  hit: {
+    /** Wrist speed relative to the shoulders (torso lengths per second). */
+    minSpeed: 1.6,
+    /** Smallest angle at the elbow (degrees, 180 = straight arm). */
+    minElbowAngle: 150,
+    /** The speed is measured over this time (s), against keypoint jitter. */
+    windowSeconds: 0.1,
+    cooldownSeconds: 0.4,
+  },
+};
+
 /**
  * All body-control settings in one fresh object (a deep copy of the defaults), sections as the classes read them:
  * pass `config.tracking` to the PlayerTracker, the whole object to GestureAnalyzer, the sections to a tuning UI.
@@ -122,6 +145,7 @@ export function defaultBodyControlsConfig() {
     gallop: DEFAULT_GALLOP,
     run: DEFAULT_RUN,
     jump: DEFAULT_JUMP,
+    actions: DEFAULT_ACTIONS,
   });
 }
 

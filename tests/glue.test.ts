@@ -7,7 +7,7 @@ import { makeFrame, makePose, simulate } from '../src/testing/poseFactory';
 
 describe('defaultBodyControlsConfig', () => {
   it('has every section the classes read', () => {
-    expect(Object.keys(defaultBodyControlsConfig()).sort()).toEqual(['detection', 'gallop', 'jump', 'run', 'steer', 'tracking']);
+    expect(Object.keys(defaultBodyControlsConfig()).sort()).toEqual(['actions', 'detection', 'gallop', 'jump', 'run', 'steer', 'tracking']);
   });
 
   it('is a fresh copy each time, so tuning one game does not change the shared defaults', () => {
@@ -34,8 +34,8 @@ describe('readPlayerInputs', () => {
     keys.press('KeyI');
     keys.press('KeyJ');
     expect(readPlayerInputs(t.slots, keys)).toEqual([
-      { drive: 0, steer: 0, jump: false },
-      { drive: 1, steer: -1, jump: false },
+      { drive: 0, steer: 0, jump: false, action: null },
+      { drive: 1, steer: -1, jump: false, action: null },
     ]);
   });
 

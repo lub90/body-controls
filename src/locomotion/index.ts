@@ -1,3 +1,4 @@
+export { ActionDetector, type ActionsConfig, type BiteConfig, type HitConfig } from './actionDetector.js';
 export {
   GestureAnalyzer,
   type GallopConfig,
@@ -7,4 +8,4 @@ export {
   type RunConfig,
   type SteerConfig,
 } from './gestureAnalyzer.js';
-export { mergeInputs, NEUTRAL_INPUT, type PlayerInput } from './playerInput.js';
+export { mergeInputs, NEUTRAL_INPUT, type PlayerAction, type PlayerInput } from './playerInput.js';

@@ -1,3 +1,13 @@
+/**
+ * A one-frame action: `bite` (both hands snap together in front of the chest) or `hit` (one straight arm moves fast).
+ * `direction` is where it goes, as the player sees it in the mirrored picture: sideways = `left` / `right`, upwards
+ * (and every key press and bite) = `front`.
+ */
+export interface PlayerAction {
+  kind: 'bite' | 'hit';
+  direction: 'left' | 'right' | 'front';
+}
+
 /** What a player "wants" each frame – regardless of body or keyboard control. */
 export interface PlayerInput {
   /** 0 = standstill … 1 = full speed */
@@ -6,16 +16,19 @@ export interface PlayerInput {
   steer: number;
   /** true for exactly one frame when a jump was triggered */
   jump: boolean;
+  /** Set for exactly one frame when a bite or hit was triggered, else null. */
+  action: PlayerAction | null;
 }
 
-export const NEUTRAL_INPUT: Readonly<PlayerInput> = { drive: 0, steer: 0, jump: false };
+export const NEUTRAL_INPUT: Readonly<PlayerInput> = { drive: 0, steer: 0, jump: false, action: null };
 
-/** Combines body and keyboard input: the keyboard wins for steering while it is used. */
+/** Combines body and keyboard input: the keyboard wins for steering while it is used; the body's action wins. */
 export function mergeInputs(body: PlayerInput, keys: PlayerInput | null): PlayerInput {
   if (!keys) return body;
   return {
     drive: Math.max(body.drive, keys.drive),
     steer: keys.steer !== 0 ? keys.steer : body.steer,
     jump: body.jump || keys.jump,
+    action: body.action ?? keys.action,
   };
 }

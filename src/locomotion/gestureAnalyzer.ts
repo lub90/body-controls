@@ -1,7 +1,8 @@
 import { clamp, damp, lerp } from '../pose/math.js';
-import { DEFAULT_RUN } from '../config/defaults.js';
+import { DEFAULT_ACTIONS, DEFAULT_RUN } from '../config/defaults.js';
 import { bodyMetrics, type DetectedPose } from '../pose/poseTypes.js';
-import type { PlayerInput } from './playerInput.js';
+import { ActionDetector, type ActionsConfig } from './actionDetector.js';
+import type { PlayerAction, PlayerInput } from './playerInput.js';
 
 /** Steering by the sideways tilt of the upper body. */
 export interface SteerConfig {
@@ -70,6 +71,8 @@ export interface GestureConfig {
   jump: JumpConfig;
   /** Only needed for the `run` gait; missing = DEFAULT_RUN. */
   run?: RunConfig;
+  /** Bite and hit; missing = DEFAULT_ACTIONS. */
+  actions?: ActionsConfig;
 }
 
 interface HeightSample {
@@ -108,6 +111,7 @@ const median = (values: number[]): number => {
  *  - Speed:  gait `hop`: bounce cadence = how many up/down cycles per second (rocking or hopping);
  *            gait `run`: running on the spot = how many left + right knee lifts per second
  *  - Jump:   hips and shoulders rise clearly above the recent standing height
+ *  - Action: bite (both hands snap together in front of the chest) or hit (one straight arm moves fast)
  *
  * All quantities are angles, frequencies or measured in torso lengths, so they
  * do not depend on how tall a person is (child or adult) or how far from the
@@ -164,7 +168,21 @@ export class GestureAnalyzer {
   private lastJumpAt = Number.NEGATIVE_INFINITY;
   private jumpPending = false;
 
-  constructor(private readonly cfg: GestureConfig) {}
+  private readonly actions: ActionDetector;
+
+  constructor(private readonly cfg: GestureConfig) {
+    this.actions = new ActionDetector(() => this.cfg.actions ?? DEFAULT_ACTIONS);
+  }
+
+  /** Distance between the wrists in shoulder widths (null = a wrist not seen); helps tuning the bite. */
+  get handGap(): number | null {
+    return this.actions.handGap;
+  }
+
+  /** Speed of the faster wrist relative to the shoulders (torso lengths per second); helps tuning the hit. */
+  get wristSpeed(): number {
+    return this.actions.wristSpeed;
+  }
 
   /** How the player moves forward; the game sets it per player. Changing it forgets the cadence so far. */
   get gait(): Gait {
@@ -188,6 +206,7 @@ export class GestureAnalyzer {
       this.steer = damp(this.steer, 0, 4, dt);
       this.updateDrive(t, dt);
       this.framesAbove = 0;
+      this.actions.update(null, null, 0, t);
       return;
     }
     this.tracked = true;
@@ -204,6 +223,7 @@ export class GestureAnalyzer {
     if (this.currentGait === 'run') this.trackSteps(kneeDifference(pose!), this.torso, t);
     else this.trackBounce((m.hipMid.y + m.shoulderMid.y) / 2, this.torso, t, dt);
     this.updateDrive(t, dt);
+    this.actions.update(pose, m, this.torso, t);
   }
 
   /** Returns true exactly once per detected jump. */
@@ -213,9 +233,14 @@ export class GestureAnalyzer {
     return j;
   }
 
-  /** Current input (consumes a pending jump). */
+  /** Returns a detected bite or hit exactly once, else null. */
+  consumeAction(): PlayerAction | null {
+    return this.actions.consume();
+  }
+
+  /** Current input (consumes a pending jump and action). */
   read(): PlayerInput {
-    return { drive: this.drive, steer: this.steer, jump: this.consumeJump() };
+    return { drive: this.drive, steer: this.steer, jump: this.consumeJump(), action: this.consumeAction() };
   }
 
   reset(): void {
@@ -229,6 +254,7 @@ export class GestureAnalyzer {
     this.jumpArmed = true;
     this.jumpPending = false;
     this.lastJumpAt = Number.NEGATIVE_INFINITY;
+    this.actions.reset();
   }
 
   /** Forgets bounces and steps (drive itself fades out smoothly). */
