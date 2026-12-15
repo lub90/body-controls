@@ -1,11 +1,13 @@
 /**
- * A one-frame action: `bite` (both hands snap together in front of the chest) or `hit` (one straight arm moves fast).
+ * A one-frame action: `bite` (both hands snap together in front of the chest) or `hit` (a fist goes out, in any direction).
  * `direction` is where it goes, as the player sees it in the mirrored picture: sideways = `left` / `right`, upwards
  * (and every key press and bite) = `front`.
  */
 export interface PlayerAction {
   kind: 'bite' | 'hit';
   direction: 'left' | 'right' | 'front';
+  /** The hand that hit, as the player has them; missing for bites and keys. */
+  hand?: 'left' | 'right';
 }
 
 /** What a player "wants" each frame – regardless of body or keyboard control. */

@@ -42,7 +42,7 @@ export const ACTION_TUNABLES: Record<'bite' | 'hit', Record<string, Range>> = {
   },
   hit: {
     minSpeed: [0.5, 6, 0.1],
-    minElbowAngle: [90, 180, 5],
+    minThrust: [0.5, 8, 0.1],
     windowSeconds: [0.04, 0.3, 0.02],
     cooldownSeconds: [0.1, 2, 0.05],
   },
