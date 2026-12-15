@@ -1,5 +1,6 @@
 import type { DetectionConfig } from '../camera/poseService.js';
 import type { GallopConfig, JumpConfig, RunConfig, SteerConfig } from '../locomotion/gestureAnalyzer.js';
+import type { DuckConfig } from '../locomotion/duckDetector.js';
 import type { ActionsConfig } from '../locomotion/actionDetector.js';
 import type { TrackingConfig } from '../players/playerTracker.js';
 
@@ -111,6 +112,20 @@ export const DEFAULT_RUN: RunConfig = {
   responsePerSecond: 2.5,
 };
 
+export const DEFAULT_DUCK: DuckConfig = {
+  // First guesses, to be tuned with recordings.
+  /** The shoulders must sink this far below the standing height (torso lengths). */
+  minDrop: 0.45,
+  /** Up again once the drop is smaller than this (torso lengths). */
+  releaseDrop: 0.28,
+  /** Consecutive pose frames below minDrop needed. */
+  confirmFrames: 2,
+  /** How fast the standing height follows the player while they stand (per second). */
+  followPerSecond: 1.5,
+  /** Down for longer than this (s) becomes the new standing height. */
+  maxSeconds: 4,
+};
+
 export const DEFAULT_ACTIONS: ActionsConfig = {
   // One-frame actions. First guesses, to be tuned with recordings.
   bite: {
@@ -146,6 +161,7 @@ export function defaultBodyControlsConfig() {
     run: DEFAULT_RUN,
     jump: DEFAULT_JUMP,
     actions: DEFAULT_ACTIONS,
+    duck: DEFAULT_DUCK,
   });
 }
 

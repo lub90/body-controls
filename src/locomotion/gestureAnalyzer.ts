@@ -1,7 +1,8 @@
 import { clamp, damp, lerp } from '../pose/math.js';
-import { DEFAULT_ACTIONS, DEFAULT_RUN } from '../config/defaults.js';
+import { DEFAULT_ACTIONS, DEFAULT_DUCK, DEFAULT_RUN } from '../config/defaults.js';
 import { bodyMetrics, type DetectedPose } from '../pose/poseTypes.js';
 import { ActionDetector, type ActionsConfig } from './actionDetector.js';
+import { DuckDetector, type DuckConfig } from './duckDetector.js';
 import type { PlayerAction, PlayerInput } from './playerInput.js';
 
 /** Steering by the sideways tilt of the upper body. */
@@ -73,6 +74,8 @@ export interface GestureConfig {
   run?: RunConfig;
   /** Bite and hit; missing = DEFAULT_ACTIONS. */
   actions?: ActionsConfig;
+  /** Ducking; missing = DEFAULT_DUCK. */
+  duck?: DuckConfig;
 }
 
 interface HeightSample {
@@ -111,6 +114,7 @@ const median = (values: number[]): number => {
  *  - Speed:  gait `hop`: bounce cadence = how many up/down cycles per second (rocking or hopping);
  *            gait `run`: running on the spot = how many left + right knee lifts per second
  *  - Jump:   hips and shoulders rise clearly above the recent standing height
+ *  - Duck:   the shoulders sink clearly below the standing height (held while down)
  *  - Action: bite (both hands snap together in front of the chest) or hit (one straight arm moves fast)
  *
  * All quantities are angles, frequencies or measured in torso lengths, so they
@@ -169,9 +173,11 @@ export class GestureAnalyzer {
   private jumpPending = false;
 
   private readonly actions: ActionDetector;
+  private readonly ducking: DuckDetector;
 
   constructor(private readonly cfg: GestureConfig) {
     this.actions = new ActionDetector(() => this.cfg.actions ?? DEFAULT_ACTIONS);
+    this.ducking = new DuckDetector(() => this.cfg.duck ?? DEFAULT_DUCK);
   }
 
   /** Distance between the wrists in shoulder widths (null = a wrist not seen); helps tuning the bite. */
@@ -207,6 +213,7 @@ export class GestureAnalyzer {
       this.updateDrive(t, dt);
       this.framesAbove = 0;
       this.actions.update(null, null, 0, t);
+      this.ducking.lost();
       return;
     }
     this.tracked = true;
@@ -224,6 +231,7 @@ export class GestureAnalyzer {
     else this.trackBounce((m.hipMid.y + m.shoulderMid.y) / 2, this.torso, t, dt);
     this.updateDrive(t, dt);
     this.actions.update(pose, m, this.torso, t);
+    this.ducking.update(m.shoulderMid.y, this.torso, t);
   }
 
   /** Returns true exactly once per detected jump. */
@@ -240,7 +248,7 @@ export class GestureAnalyzer {
 
   /** Current input (consumes a pending jump and action). */
   read(): PlayerInput {
-    return { drive: this.drive, steer: this.steer, jump: this.consumeJump(), action: this.consumeAction() };
+    return { drive: this.drive, steer: this.steer, jump: this.consumeJump(), action: this.consumeAction(), ...(this.ducking.ducked && { duck: true }) };
   }
 
   reset(): void {
@@ -255,6 +263,7 @@ export class GestureAnalyzer {
     this.jumpPending = false;
     this.lastJumpAt = Number.NEGATIVE_INFINITY;
     this.actions.reset();
+    this.ducking.reset();
   }
 
   /** Forgets bounces and steps (drive itself fades out smoothly). */

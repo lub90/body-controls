@@ -18,6 +18,8 @@ export interface PlayerInput {
   jump: boolean;
   /** Set for exactly one frame when a bite or hit was triggered, else null. */
   action: PlayerAction | null;
+  /** true as long as the player ducks (squats); missing = standing. */
+  duck?: boolean;
 }
 
 export const NEUTRAL_INPUT: Readonly<PlayerInput> = { drive: 0, steer: 0, jump: false, action: null };
@@ -30,5 +32,6 @@ export function mergeInputs(body: PlayerInput, keys: PlayerInput | null): Player
     steer: keys.steer !== 0 ? keys.steer : body.steer,
     jump: body.jump || keys.jump,
     action: body.action ?? keys.action,
+    ...((body.duck || keys.duck) && { duck: true }),
   };
 }

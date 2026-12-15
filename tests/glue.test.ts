@@ -7,7 +7,7 @@ import { makeFrame, makePose, simulate } from '../src/testing/poseFactory';
 
 describe('defaultBodyControlsConfig', () => {
   it('has every section the classes read', () => {
-    expect(Object.keys(defaultBodyControlsConfig()).sort()).toEqual(['actions', 'detection', 'gallop', 'jump', 'run', 'steer', 'tracking']);
+    expect(Object.keys(defaultBodyControlsConfig()).sort()).toEqual(['actions', 'detection', 'duck', 'gallop', 'jump', 'run', 'steer', 'tracking']);
   });
 
   it('is a fresh copy each time, so tuning one game does not change the shared defaults', () => {
