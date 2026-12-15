@@ -6,7 +6,7 @@ Body controls for webcam games: children play with their whole body in front of 
 - Player tracking: sign in by holding one arm up, stable identities, drop-out when someone walks away
 - Menu gestures: hold **one arm** up = confirm / ready, hold **both arms** up = back
 - Locomotion: steering by leaning sideways, speed from the hopping cadence or from running on the spot, jumping
-- Actions: bite (both hands snap together) and hit (a fast straight arm), one frame each, with keys too
+- Actions: bite (both hands snap together) and hit (a punch in any direction, also at the camera), one frame each, with keys too
 - Keyboard players (for testing without a camera)
 - Sign-in UI parts: camera view with skeletons and progress rings, player cards, gesture hints, "that's you" portraits,
   split-screen layout
@@ -138,13 +138,15 @@ exactly one frame, else `null` (`GestureAnalyzer.consumeAction()`, or `read()`).
 them in the mirrored picture.
 
 - **Bite**: both wrists at chest height in front of the torso go from apart (`openRatio`, 0.9 shoulder widths) to
-  together (`closeRatio`, 0.35) within `windowSeconds` (0.35 s). A slow clap is no bite; holding the hands together
+  together (`closeRatio`, 0.35) within `windowSeconds` (0.35 s); both hands must move. A slow clap is no bite; holding the hands together
   bites once. Direction always `front`.
-- **Hit**: one wrist moves faster than `minSpeed` (1.6 torso lengths per second, measured relative to the shoulders
-  over `windowSeconds`, 0.1 s) while it is above the belly and the elbow is nearly straight (`minElbowAngle`, 150°;
-  without a detected elbow, an arm reaching 0.85 torso lengths counts as straight). The other hand must be clearly
-  slower (so a clap is no hit). Sideways movement hits `left` / `right`, upwards `front`; moving down is no hit. A
-  lean, a jump or running moves the whole body and is no hit.
+- **Hit**: a fist goes out, whichever way: a hook or swing across the picture, an uppercut, a blow from above, or a
+  straight punch at the camera. Either the wrist moves faster than `minSpeed` (2.3 torso lengths per second, relative
+  to the shoulders over `windowSeconds`, 0.1 s), or – straight at the camera the hand hardly moves in the picture – the
+  elbow comes up while the forearm gets short (`minThrust`, 2). The fist must be at punching height (at most 0.45
+  torso lengths below the shoulders). No hit: hands pumping while running, both hands moving alike (a clap), a hand
+  dropping, the fist coming back. A hand lost for up to 0.25 s (motion blur) is bridged. Direction: sideways
+  `left` / `right`, else `front`; `hand` says which fist.
 - Duck: `duck` is true for as long as the shoulders are clearly below the standing height (a squat); it is left out of
   the input otherwise, so games without ducking see no change. Settings in `config.duck` (`DEFAULT_DUCK`).
 - Each has a cooldown (`cooldownSeconds`, 0.4 s). Settings in `config.actions.bite` / `config.actions.hit`

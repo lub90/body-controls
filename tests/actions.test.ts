@@ -96,31 +96,31 @@ describe('bite: both hands snap together in front of the chest', () => {
   });
 });
 
-describe('hit: one straight arm moves fast', () => {
+describe('hit: a fist goes out', () => {
   it('a hook to the right is a hit to the right', () => {
-    expect(run(1.2, hookRight).actions.map((a) => a.action)).toEqual([{ kind: 'hit', direction: 'right' }]);
+    expect(run(1.2, hookRight).actions.map((a) => a.action)).toEqual([{ kind: 'hit', direction: 'right', hand: 'right' }]);
   });
 
   it('a hook to the left is a hit to the left', () => {
-    expect(run(1.2, hookLeft).actions.map((a) => a.action)).toEqual([{ kind: 'hit', direction: 'left' }]);
+    expect(run(1.2, hookLeft).actions.map((a) => a.action)).toEqual([{ kind: 'hit', direction: 'left', hand: 'left' }]);
   });
 
   it('an upward punch is a hit to the front', () => {
     const up = swing('right', { x: 705, y: 400 }, { x: 705, y: 200 }, 0.15);
-    expect(run(1.2, up).actions.map((a) => a.action)).toEqual([{ kind: 'hit', direction: 'front' }]);
+    expect(run(1.2, up).actions.map((a) => a.action)).toEqual([{ kind: 'hit', direction: 'front', hand: 'right' }]);
   });
 
   it('a slow arm movement is not a hit', () => {
     expect(run(2.5, swing('right', { x: 700, y: 390 }, { x: 830, y: 335 }, 1.2)).actions).toEqual([]);
   });
 
-  it('a fast movement with a bent arm is not a hit', () => {
+  it('a fast movement with a bent arm is a hit too', () => {
     const bent = (t: number): PersonSpec => {
       const wrist = lerpPoint({ x: 700, y: 390 }, { x: 790, y: 335 }, ease(t, 0.4, 0.12));
       // Elbow far out and down: about a right angle at the elbow.
       return { x: X, wrists: { right: wrist }, elbows: { right: { x: 760, y: 420 } } };
     };
-    expect(run(1.2, bent).actions).toEqual([]);
+    expect(run(1.2, bent).actions.map((a) => a.action.kind)).toEqual(['hit']);
   });
 
   it('a quick lean with the hands hanging down is not a hit', () => {
@@ -200,7 +200,8 @@ describe('actions: reading, settings and the player leaving', () => {
     expect(DEFAULT_ACTIONS.bite.openRatio).toBe(0.9);
     expect(DEFAULT_ACTIONS.bite.closeRatio).toBe(0.35);
     expect(DEFAULT_ACTIONS.bite.windowSeconds).toBe(0.35);
-    expect(DEFAULT_ACTIONS.hit.minSpeed).toBe(1.6);
+    expect(DEFAULT_ACTIONS.hit.minSpeed).toBe(2.3);
+    expect(DEFAULT_ACTIONS.hit.minThrust).toBe(2);
   });
 
   it('a player lost in the middle of a snap does not bite when they come back with the hands together', () => {
@@ -209,7 +210,7 @@ describe('actions: reading, settings and the player leaving', () => {
   });
 
   it('wrists the model missed are no action', () => {
-    expect(run(1.5, (t) => ({ ...snap(130, 16, 0.2)(t), hide: ['left_wrist'] })).actions).toEqual([]);
+    expect(run(1.5, (t) => ({ ...snap(130, 16, 0.2)(t), hide: ['left_wrist', 'right_wrist'] })).actions).toEqual([]);
   });
 });
 

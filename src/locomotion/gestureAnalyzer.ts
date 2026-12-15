@@ -115,7 +115,7 @@ const median = (values: number[]): number => {
  *            gait `run`: running on the spot = how many left + right knee lifts per second
  *  - Jump:   hips and shoulders rise clearly above the recent standing height
  *  - Duck:   the shoulders sink clearly below the standing height (held while down)
- *  - Action: bite (both hands snap together in front of the chest) or hit (one straight arm moves fast)
+ *  - Action: bite (both hands snap together in front of the chest) or hit (a fist goes out, in any direction)
  *
  * All quantities are angles, frequencies or measured in torso lengths, so they
  * do not depend on how tall a person is (child or adult) or how far from the

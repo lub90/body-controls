@@ -13,12 +13,15 @@ export interface BiteConfig {
   cooldownSeconds: number;
 }
 
-/** Hit: one wrist moves fast with the arm nearly straight. */
+/** Hit: a fist goes out, in any direction: across the picture, up, down from above, or straight at the camera. */
 export interface HitConfig {
   /** Wrist speed relative to the shoulders (torso lengths per second). */
   minSpeed: number;
-  /** Smallest angle at the elbow (degrees, 180 = straight). */
-  minElbowAngle: number;
+  /**
+   * Straight at the camera the hand hardly moves in the picture: the elbow comes up and the forearm gets short. Both
+   * together at least this fast (torso lengths per second) are a hit too.
+   */
+  minThrust: number;
   /** The speed is measured over this time (s), against keypoint jitter. */
   windowSeconds: number;
   cooldownSeconds: number;
@@ -35,34 +38,46 @@ const CHEST_ABOVE_SHOULDERS = 0.5;
 const CHEST_BELOW_SHOULDERS = 0.6;
 /** "In front of the torso": the middle between the hands at most this far from the body's middle (shoulder widths). */
 const CHEST_SIDEWAYS = 0.5;
-/** A hitting wrist is above the belly: at least this far above the hips (torso lengths). A hanging hand never hits. */
-const HIT_ABOVE_HIPS = 0.5;
-/** Without a detected elbow, an arm reaching this far from the shoulder (torso lengths) counts as straight. */
-const STRAIGHT_REACH = 0.85;
-/** "One wrist moves": the other wrist must be slower than this fraction (both hands together = clap or bite). */
+/** Both hands snap: the slower one moves at least this share of the other's way (a hook past a resting hand is no bite). */
+const BITE_SHARE = 0.25;
+/** A hitting fist is at most this far below the shoulders (torso lengths): a hanging or running hand never hits. */
+const FIST_BELOW_SHOULDERS = 0.45;
+/** Both hands as fast as each other are running arms, unless both are up in a boxer's guard (this far below the shoulders). */
+const GUARD_BELOW_SHOULDERS = 0.3;
+/** "As fast": at least this fraction of the faster hand's speed. */
 const OTHER_HAND_RATIO = 0.6;
+/** A blow from above starts at least this far above the shoulders (torso lengths). */
+const ABOVE_SHOULDERS = 0.2;
+/** A thrust at the camera ends at most this far above the shoulders; higher it is an arm being raised. */
+const THRUST_ABOVE_SHOULDERS = 0.4;
+/** After a hit the same fist hits again only from near where it started (torso lengths), not on its way back … */
+const HOME_REACH = 0.4;
+/** … unless this long (s) has passed. */
+const RETURN_SECONDS = 0.8;
+/** A hand the model missed for longer than this (s) starts anew; shorter gaps (a fast hand is blurred) are bridged. */
+const GAP_SECONDS = 0.25;
 
-interface WristSample {
+interface ArmSample {
   t: number;
-  /** Position relative to the middle of the shoulders, so moving the whole body (lean, jump, run) is no hit. */
-  rel: Point;
+  /** Relative to the middle of the shoulders, so moving the whole body (lean, jump, run) is no hit. */
+  wrist: Point;
+  elbow: Point | null;
+  /** Length of the forearm in the picture. */
+  forearm: number;
+}
+
+/** How an arm moved over the window, in torso lengths per second. */
+interface ArmMove {
+  speed: number;
+  v: Point;
+  /** The elbow rising plus the forearm getting short: a fist coming at the camera. */
+  thrust: number;
+  from: Point;
+  to: Point;
 }
 
 type Side = 'left' | 'right';
 const SIDES: readonly Side[] = ['left', 'right'];
-
-/** Angle at the elbow between upper arm and forearm in degrees (180 = straight). */
-function elbowAngle(shoulder: Point, elbow: Point, wrist: Point): number {
-  const ax = shoulder.x - elbow.x;
-  const ay = shoulder.y - elbow.y;
-  const bx = wrist.x - elbow.x;
-  const by = wrist.y - elbow.y;
-  const la = Math.hypot(ax, ay);
-  const lb = Math.hypot(bx, by);
-  if (la < 1e-6 || lb < 1e-6) return 180;
-  const cos = Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)));
-  return (Math.acos(cos) * 180) / Math.PI;
-}
 
 /**
  * Detects the one-frame actions bite and hit from the hands. Sizes are shoulder widths or torso lengths, so a small
@@ -76,9 +91,13 @@ export class ActionDetector {
 
   private pending: PlayerAction | null = null;
   private lastOpenAt = Number.NEGATIVE_INFINITY;
+  /** Where the hands were then, relative to the middle of the shoulders. */
+  private open: Record<Side, number> = { left: 0, right: 0 };
   private lastBiteAt = Number.NEGATIVE_INFINITY;
   private lastHitAt = Number.NEGATIVE_INFINITY;
-  private readonly wrists: Record<Side, WristSample[]> = { left: [], right: [] };
+  private readonly arms: Record<Side, ArmSample[]> = { left: [], right: [] };
+  /** The last hit of each arm, to tell the fist coming back from a new hit. */
+  private readonly lastHits: Record<Side, { t: number; home: Point } | null> = { left: null, right: null };
 
   constructor(private readonly config: () => ActionsConfig) {}
 
@@ -106,8 +125,9 @@ export class ActionDetector {
   reset(): void {
     this.pending = null;
     this.lastOpenAt = Number.NEGATIVE_INFINITY;
-    this.wrists.left = [];
-    this.wrists.right = [];
+    this.arms.left = [];
+    this.arms.right = [];
+    this.lastHits.left = this.lastHits.right = null;
     this.handGap = null;
     this.wristSpeed = 0;
   }
@@ -138,10 +158,13 @@ export class ActionDetector {
     if (!atChest) return null;
     if (gap > cfg.openRatio) {
       this.lastOpenAt = t;
+      this.open = { left: left.x - m.shoulderMid.x, right: right.x - m.shoulderMid.x };
       return null;
     }
     if (gap >= cfg.closeRatio) return null;
-    const quick = t - this.lastOpenAt <= cfg.windowSeconds;
+    const ways = [left.x - m.shoulderMid.x - this.open.left, right.x - m.shoulderMid.x - this.open.right].map(Math.abs);
+    const both = Math.min(...ways) >= BITE_SHARE * Math.max(...ways);
+    const quick = both && t - this.lastOpenAt <= cfg.windowSeconds;
     this.lastOpenAt = Number.NEGATIVE_INFINITY;
     if (!quick || t - this.lastBiteAt < cfg.cooldownSeconds) return null;
     this.lastBiteAt = t;
@@ -149,55 +172,71 @@ export class ActionDetector {
   }
 
   /**
-   * A hit is one wrist moving fast relative to the shoulders, above the belly, with the arm nearly straight, while the
-   * other hand moves much slower. Sideways movement hits left or right, upwards to the front; moving down is no hit
-   * (an arm dropping back).
+   * A hit is a fist going out: the wrist moves fast relative to the shoulders at punching height, or the arm thrusts at
+   * the camera. No hit: both hands moving alike (running arms, a clap), a hand dropping, the fist coming back.
    */
   private detectHit(pose: DetectedPose, m: BodyMetrics, torso: number, t: number, cfg: HitConfig): PlayerAction | null {
-    const speeds: Record<Side, { speed: number; v: Point } | null> = { left: null, right: null };
-    for (const side of SIDES) {
-      const wrist = pose.keypoints[`${side}_wrist`];
-      const samples = this.wrists[side];
-      if (!wrist) {
-        samples.length = 0;
-        continue;
-      }
-      samples.push({ t, rel: { x: wrist.x - m.shoulderMid.x, y: wrist.y - m.shoulderMid.y } });
-      while (samples.length > 1 && samples[1].t <= t - cfg.windowSeconds - 1e-6) samples.shift();
-      const first = samples[0];
-      const dt = t - first.t;
-      if (dt <= 0) continue;
-      const v = { x: (samples[samples.length - 1].rel.x - first.rel.x) / dt, y: (samples[samples.length - 1].rel.y - first.rel.y) / dt };
-      speeds[side] = { speed: Math.hypot(v.x, v.y) / torso, v };
-    }
-    this.wristSpeed = Math.max(speeds.left?.speed ?? 0, speeds.right?.speed ?? 0);
+    const moves = { left: this.track(pose, 'left', m, torso, t, cfg), right: this.track(pose, 'right', m, torso, t, cfg) };
+    this.wristSpeed = Math.max(moves.left?.speed ?? 0, moves.right?.speed ?? 0);
     if (t - this.lastHitAt < cfg.cooldownSeconds) return null;
 
-    let best: { side: Side; speed: number; v: Point } | null = null;
+    let best: { side: Side; strength: number; move: ArmMove } | null = null;
     for (const side of SIDES) {
-      const s = speeds[side];
-      if (!s || s.speed < cfg.minSpeed) continue;
-      const other = speeds[side === 'left' ? 'right' : 'left'];
-      if (other && other.speed >= OTHER_HAND_RATIO * s.speed) continue;
-      if (s.v.y > Math.abs(s.v.x)) continue; // moving down
-      if (!this.armReady(pose, side, m, torso, cfg)) continue;
-      if (!best || s.speed > best.speed) best = { side, ...s };
+      const move = moves[side];
+      if (!move || move.to.y > FIST_BELOW_SHOULDERS) continue;
+      const thrust = move.to.y > -THRUST_ABOVE_SHOULDERS ? move.thrust : 0;
+      const strength = Math.max(move.speed / cfg.minSpeed, thrust / cfg.minThrust);
+      if (strength < 1) continue;
+      if (thrust < cfg.minThrust && move.v.y > Math.abs(move.v.x) && move.from.y > -ABOVE_SHOULDERS) continue; // a hand dropping
+      if (this.alike(move, moves[side === 'left' ? 'right' : 'left'])) continue;
+      const last = this.lastHits[side];
+      if (last && t - last.t < RETURN_SECONDS && !this.goesOut(move, last.home)) continue;
+      if (!best || strength > best.strength) best = { side, strength, move };
     }
     if (!best) return null;
+    const { side, move } = best;
     this.lastHitAt = t;
-    const sideways = Math.abs(best.v.x) >= -best.v.y;
-    return { kind: 'hit', direction: sideways ? (best.v.x > 0 ? 'right' : 'left') : 'front' };
+    this.lastHits[side] = { t, home: move.from };
+    const sideways = move.speed >= cfg.minSpeed && Math.abs(move.v.x) >= Math.abs(move.v.y);
+    return { kind: 'hit', direction: sideways ? (move.v.x > 0 ? 'right' : 'left') : 'front', hand: side };
   }
 
-  /** The wrist is above the belly and the arm nearly straight (elbow angle, or the reach when the elbow is missed). */
-  private armReady(pose: DetectedPose, side: Side, m: BodyMetrics, torso: number, cfg: HitConfig): boolean {
-    const k = pose.keypoints;
-    const wrist = k[`${side}_wrist`];
-    const shoulder = k[`${side}_shoulder`];
-    const elbow = k[`${side}_elbow`];
-    if (!wrist || !shoulder) return false;
-    if (wrist.y > m.hipMid.y - HIT_ABOVE_HIPS * torso) return false;
-    if (elbow) return elbowAngle(shoulder, elbow, wrist) >= cfg.minElbowAngle;
-    return distance(shoulder, wrist) >= STRAIGHT_REACH * torso;
+  /** Takes an arm's place in this frame and returns how it moved over the window; null when it is not seen (yet). */
+  private track(pose: DetectedPose, side: Side, m: BodyMetrics, torso: number, t: number, cfg: HitConfig): ArmMove | null {
+    const samples = this.arms[side];
+    const wrist = pose.keypoints[`${side}_wrist`];
+    const elbow = pose.keypoints[`${side}_elbow`];
+    if (samples.length > 0 && t - samples[samples.length - 1].t > GAP_SECONDS) samples.length = 0;
+    if (!wrist) return null;
+    const rel = (p: Point): Point => ({ x: (p.x - m.shoulderMid.x) / torso, y: (p.y - m.shoulderMid.y) / torso });
+    const now: ArmSample = { t, wrist: rel(wrist), elbow: elbow ? rel(elbow) : null, forearm: elbow ? distance(wrist, elbow) / torso : 0 };
+    samples.push(now);
+    while (samples.length > 2 && samples[1].t <= t - cfg.windowSeconds + 1e-6) samples.shift();
+    const first = samples[0];
+    const dt = t - first.t;
+    // A single short step is mostly jitter.
+    if (dt < cfg.windowSeconds / 2) return null;
+    const v = { x: (now.wrist.x - first.wrist.x) / dt, y: (now.wrist.y - first.wrist.y) / dt };
+    let thrust = 0;
+    if (now.elbow && first.elbow) {
+      const rising = (first.elbow.y - now.elbow.y) / dt;
+      const shortening = (first.forearm - now.forearm) / dt;
+      if (rising > 0 && shortening > 0) thrust = rising + shortening;
+    }
+    return { speed: Math.hypot(v.x, v.y), v, thrust, from: first.wrist, to: now.wrist };
+  }
+
+  /** A fist that starts near `home` and goes away from it, not one coming back to it. */
+  private goesOut(move: ArmMove, home: Point): boolean {
+    const from = distance(move.from, home);
+    return from <= HOME_REACH && distance(move.to, home) > from;
+  }
+
+  /** Both hands move alike: mirrored (a clap, both arms thrown up) or in turn below the guard (running). */
+  private alike(move: ArmMove, other: ArmMove | null): boolean {
+    if (!other || other.speed < OTHER_HAND_RATIO * move.speed) return false;
+    const mirrored = Math.hypot(move.v.x + other.v.x, move.v.y - other.v.y) < 0.5 * move.speed;
+    const boxing = move.to.y < GUARD_BELOW_SHOULDERS && other.to.y < GUARD_BELOW_SHOULDERS;
+    return mirrored || !boxing;
   }
 }

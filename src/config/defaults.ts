@@ -139,9 +139,9 @@ export const DEFAULT_ACTIONS: ActionsConfig = {
   },
   hit: {
     /** Wrist speed relative to the shoulders (torso lengths per second). */
-    minSpeed: 1.6,
-    /** Smallest angle at the elbow (degrees, 180 = straight arm). */
-    minElbowAngle: 150,
+    minSpeed: 2.3,
+    /** The elbow rising plus the forearm getting short: a fist straight at the camera (torso lengths per second). */
+    minThrust: 2,
     /** The speed is measured over this time (s), against keypoint jitter. */
     windowSeconds: 0.1,
     cooldownSeconds: 0.4,
