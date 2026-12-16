@@ -149,6 +149,8 @@ them in the mirrored picture.
   `left` / `right`, else `front`; `hand` says which fist.
 - Duck: `duck` is true for as long as the shoulders are clearly below the standing height (a squat); it is left out of
   the input otherwise, so games without ducking see no change. Settings in `config.duck` (`DEFAULT_DUCK`).
+- Arms up: `armsUp` is true for as long as both hands are clearly above the shoulders (carrying something over the
+  head); left out otherwise. On the keyboard: the hit key held down. Settings in `config.armsUp` (`DEFAULT_ARMS_UP`).
 - Each has a cooldown (`cooldownSeconds`, 0.4 s). Settings in `config.actions.bite` / `config.actions.hit`
   (`DEFAULT_ACTIONS`, sliders in `ACTION_TUNABLES`), read live; without an `actions` section the defaults apply.
 - Keys (direction `front`): player 1 Q / E (bite / hit), player 2 U / O, player 3 . / -, player 4 numpad 7 / 9.

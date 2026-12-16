@@ -7,7 +7,7 @@ export interface KeyBinding {
   jump: string;
   /** Optional: bindings without it have no bite key. */
   bite?: string;
-  /** Optional: bindings without it have no hit key. */
+  /** Optional: bindings without it have no hit key. Held down it is both arms up. */
   hit?: string;
 }
 
@@ -71,8 +71,9 @@ export class KeyboardInput {
     this.actionQueued.delete(index);
     const gallop = this.down.has(b.gallop);
     const steer = (this.down.has(b.right) ? 1 : 0) - (this.down.has(b.left) ? 1 : 0);
-    if (!gallop && steer === 0 && !jump && !action) return null;
-    return { drive: gallop ? 1 : 0, steer, jump, action };
+    const armsUp = b.hit !== undefined && this.down.has(b.hit);
+    if (!gallop && steer === 0 && !jump && !action && !armsUp) return null;
+    return { drive: gallop ? 1 : 0, steer, jump, action, ...(armsUp && { armsUp: true }) };
   }
 
   private isBound(code: string): boolean {

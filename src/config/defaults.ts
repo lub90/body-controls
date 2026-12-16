@@ -1,5 +1,6 @@
 import type { DetectionConfig } from '../camera/poseService.js';
 import type { GallopConfig, JumpConfig, RunConfig, SteerConfig } from '../locomotion/gestureAnalyzer.js';
+import type { ArmsUpConfig } from '../locomotion/armsUpDetector.js';
 import type { DuckConfig } from '../locomotion/duckDetector.js';
 import type { ActionsConfig } from '../locomotion/actionDetector.js';
 import type { TrackingConfig } from '../players/playerTracker.js';
@@ -126,6 +127,18 @@ export const DEFAULT_DUCK: DuckConfig = {
   maxSeconds: 4,
 };
 
+export const DEFAULT_ARMS_UP: ArmsUpConfig = {
+  // First guesses, to be tuned with recordings.
+  /** Both wrists must be at least this far above the shoulders (torso lengths; the nose is at about 0.35). */
+  minRise: 0.4,
+  /** Down again once a wrist is less than this far above the shoulders (torso lengths). */
+  releaseRise: 0.15,
+  /** Consecutive pose frames with both hands up needed. */
+  confirmFrames: 2,
+  /** Hands not seen for this long (s) still count as up. */
+  lostSeconds: 0.5,
+};
+
 export const DEFAULT_ACTIONS: ActionsConfig = {
   // One-frame actions. First guesses, to be tuned with recordings.
   bite: {
@@ -162,6 +175,7 @@ export function defaultBodyControlsConfig() {
     jump: DEFAULT_JUMP,
     actions: DEFAULT_ACTIONS,
     duck: DEFAULT_DUCK,
+    armsUp: DEFAULT_ARMS_UP,
   });
 }
 

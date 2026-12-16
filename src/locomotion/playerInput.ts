@@ -22,6 +22,8 @@ export interface PlayerInput {
   action: PlayerAction | null;
   /** true as long as the player ducks (squats); missing = standing. */
   duck?: boolean;
+  /** true as long as the player holds both arms up (carrying something over the head); missing = down. */
+  armsUp?: boolean;
 }
 
 export const NEUTRAL_INPUT: Readonly<PlayerInput> = { drive: 0, steer: 0, jump: false, action: null };
@@ -35,5 +37,6 @@ export function mergeInputs(body: PlayerInput, keys: PlayerInput | null): Player
     jump: body.jump || keys.jump,
     action: body.action ?? keys.action,
     ...((body.duck || keys.duck) && { duck: true }),
+    ...((body.armsUp || keys.armsUp) && { armsUp: true }),
   };
 }

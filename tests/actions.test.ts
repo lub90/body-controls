@@ -227,7 +227,8 @@ describe('keys: bite and hit per player', () => {
   it('a key press is one action to the front, delivered once', () => {
     const k = new KeyboardInput();
     k.press('KeyE');
-    expect(k.read(0)).toEqual({ drive: 0, steer: 0, jump: false, action: { kind: 'hit', direction: 'front' } });
+    expect(k.read(0)).toEqual({ drive: 0, steer: 0, jump: false, action: { kind: 'hit', direction: 'front' }, armsUp: true });
+    k.release('KeyE');
     expect(k.read(0)).toBeNull();
     k.press('Numpad7');
     expect(k.read(3)?.action).toEqual({ kind: 'bite', direction: 'front' });

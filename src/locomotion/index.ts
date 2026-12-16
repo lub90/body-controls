@@ -1,4 +1,5 @@
 export { ActionDetector, type ActionsConfig, type BiteConfig, type HitConfig } from './actionDetector.js';
+export { ArmsUpDetector, type ArmsUpConfig } from './armsUpDetector.js';
 export { DuckDetector, type DuckConfig } from './duckDetector.js';
 export {
   GestureAnalyzer,
