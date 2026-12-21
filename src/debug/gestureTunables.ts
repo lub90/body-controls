@@ -55,6 +55,8 @@ export const MENU_TUNABLES: Record<'swipe' | 'sideChoice', Record<string, Range>
     minDistance: [0.2, 2, 0.05],
     windowSeconds: [0.1, 1, 0.05],
     cooldownSeconds: [0.1, 2, 0.05],
+    minSideways: [0.5, 5, 0.1],
+    afterRaiseSeconds: [0, 1.5, 0.05],
   },
   sideChoice: { holdSeconds: [0.3, 3, 0.1] },
 };

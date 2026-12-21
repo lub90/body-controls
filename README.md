@@ -163,7 +163,8 @@ Games that do not use actions can ignore the field; nothing else changes.
 
 - **Swipe** (`SwipeDetector`, e.g. to turn a carousel of figures): a wrist between the shoulder line and the hips is
   pulled sideways at least `minDistance` (0.8 torso lengths) faster than `minSpeed` (2.5 torso lengths per second),
-  measured over `windowSeconds` (0.35 s). `update(pose, t)` returns `'left'` or `'right'` (as the player sees it in
+  measured over `windowSeconds` (0.35 s), at least `minSideways` (2) times as far sideways as up or down, and not
+  within `afterRaiseSeconds` (0.4 s) after that hand was above the shoulders. `update(pose, t)` returns `'left'` or `'right'` (as the player sees it in
   the mirrored picture) in that frame, else `null`. A raised arm (sign-in, ready, back) is above the shoulders and never
   swipes. Then `cooldownSeconds` (0.5 s) of quiet. Settings in `config.swipe` (`DEFAULT_SWIPE`).
 - **Side choice** (`SideChoice`, two options shown left and right): one hand up on that side of the body, held for

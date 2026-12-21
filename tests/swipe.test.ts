@@ -42,6 +42,22 @@ describe('swipe', () => {
     expect(run(2, (t) => swipePose(t, -0.5, 0.5, 0.5, 0.25, 450 - TORSO * 2))).toEqual([]);
   });
 
+  it('fires nothing for an arm raised out to the side (to sign in or say ready)', () => {
+    // From hanging at the hip, out and up above the head within 0.3 s.
+    const raise = (t: number) => {
+      const k = Math.min(1, Math.max(0, (t - 0.5) / 0.3));
+      return makePose({ x: 640, torso: TORSO, wrists: { right: { x: 640 + (0.3 + 1.2 * Math.min(1, k * 2.5)) * TORSO, y: 440 - k * TORSO * 2.2 } } });
+    };
+    expect(run(2, raise)).toEqual([]);
+    // And the arm coming down again the same way.
+    expect(run(2, (t) => raise(1.6 - t))).toEqual([]);
+  });
+
+  it('fires nothing right after an arm was up, even for a sideways pull', () => {
+    const fired = run(2, (t) => (t < 0.5 ? makePose({ x: 640, torso: TORSO, arm: 'right' }) : swipePose(t, -0.5, 0.5, 0.55, 0.2)));
+    expect(fired).toEqual([]);
+  });
+
   it('fires nothing for a slow drift', () => {
     expect(run(3, (t) => swipePose(t, -0.5, 0.5, 0.5, 2))).toEqual([]);
   });

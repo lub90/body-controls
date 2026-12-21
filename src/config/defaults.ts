@@ -147,6 +147,8 @@ export const DEFAULT_SWIPE: SwipeConfig = {
   minDistance: 0.8,
   windowSeconds: 0.35,
   cooldownSeconds: 0.5,
+  minSideways: 2,
+  afterRaiseSeconds: 0.4,
 };
 
 export const DEFAULT_SIDE_CHOICE: SideChoiceConfig = {
