@@ -159,6 +159,18 @@ them in the mirrored picture.
 
 Games that do not use actions can ignore the field; nothing else changes.
 
+## Menu gestures: swipe and side choice
+
+- **Swipe** (`SwipeDetector`, e.g. to turn a carousel of figures): a wrist between the shoulder line and the hips is
+  pulled sideways at least `minDistance` (0.8 torso lengths) faster than `minSpeed` (2.5 torso lengths per second),
+  measured over `windowSeconds` (0.35 s). `update(pose, t)` returns `'left'` or `'right'` (as the player sees it in
+  the mirrored picture) in that frame, else `null`. A raised arm (sign-in, ready, back) is above the shoulders and never
+  swipes. Then `cooldownSeconds` (0.5 s) of quiet. Settings in `config.swipe` (`DEFAULT_SWIPE`).
+- **Side choice** (`SideChoice`, two options shown left and right): one hand up on that side of the body, held for
+  `holdSeconds` (1 s) while `progress` fills a ring; both hands up choose nothing. The hands come down before the next
+  choice. Settings in `config.sideChoice` (`DEFAULT_SIDE_CHOICE`). Sliders for both in `MENU_TUNABLES`.
+- `PlayerTracker.setMaxPlayers(n)` changes how many may sign in, e.g. one in a menu and two before a round.
+
 ## API overview
 
 Every entry point is ESM with type declarations.
@@ -167,12 +179,12 @@ Every entry point is ESM with type declarations.
 |---|---|
 | `body-controls/pose` | `KEYPOINT_NAMES`, `SKELETON_EDGES`, `EMPTY_FRAME`, `toDetectedPose`, `bodyMetrics`, `raisedArmCount`, `isArmRaised`; types `DetectedPose`, `PoseFrame`, `Keypoint`, `KeypointName`, `RawPose`, `BodyMetrics`; math `clamp`, `lerp`, `damp`, `approach`, `distance`, `midpoint`, `Point`; `escapeHtml`; type `Translate` |
 | `body-controls/players` | `PlayerTracker` (sign-in by raising an arm, matching, drop-out; modes `register`, `loading`, `play`), `ArmGestureDetector`; types `PlayerSlot`, `SlotEvent`, `Candidate`, `PoseAnalyzer`, `TrackerOptions`, `TrackingConfig`, `TrackerMode`, `SlotKind`, `ArmAction` |
-| `body-controls/menu` | `Lobby` (ready, take back, leave, start and cancel loading), `LobbyCommand` |
+| `body-controls/menu` | `Lobby` (ready, take back, leave, start and cancel loading), `LobbyCommand`, `SwipeDetector`, `SideChoice`; types `SwipeDirection`, `SwipeConfig`, `SideChoiceConfig` |
 | `body-controls/locomotion` | `GestureAnalyzer` (lean → steer, hopping or running cadence → drive, jump; `gait`; bite and hit → `action`), `ActionDetector`, `mergeInputs`, `NEUTRAL_INPUT`; types `PlayerInput`, `PlayerAction`, `Gait`, `GestureConfig`, `SteerConfig`, `GallopConfig`, `RunConfig`, `JumpConfig`, `ActionsConfig`, `BiteConfig`, `HitConfig` |
 | `body-controls/keys` | `KeyboardInput`, `KEY_BINDINGS`, `readPlayerInputs` (body + keys per player), `KeyBinding` |
 | `body-controls/camera` | `startCamera`, `stopCamera`, `listCameras`, `activeCameraId`, `chooseCamera`, `PoseService`, `moveNetLoader`; types `CameraInfo`, `MoveNetFiles`, `DetectionConfig` |
 | `body-controls/ui` | `CameraView`, `placeLabel`, `placeRing`, `cardStatus`, `slotCards`, `gestureHints`, `cameraArea`, `RiderPortraits`, `portraitCrop`, `followCrop`, `splitLayout`; types `CardStatus`, `SignInPlayer`, `CropRect`, `Rect`, `SplitLayout` |
-| `body-controls/debug` | `GESTURE_TUNABLES` (slider ranges for the body-control settings), `ACTION_TUNABLES` (for `config.actions`), `Range` |
+| `body-controls/debug` | `GESTURE_TUNABLES` (slider ranges for the body-control settings), `ACTION_TUNABLES` (for `config.actions`), `MENU_TUNABLES` (for `config.swipe`, `config.sideChoice`), `Range` |
 | `body-controls/texts` | `TEXTS_EN`, `TEXTS_DE`, `bodyControlsTexts` |
 | `body-controls/config` | `DEFAULT_TRACKING`, `DEFAULT_DETECTION`, `DEFAULT_STEER`, `DEFAULT_GALLOP`, `DEFAULT_RUN`, `DEFAULT_JUMP`, `DEFAULT_ACTIONS`, `DEFAULT_CAMERA`, `defaultBodyControlsConfig()`, `BodyControlsConfig`, `CameraConfig` |
 | `body-controls/testing` | For the game's own tests: `makePose`, `makeFrame`, `simulate`, `FRAME_W`, `FRAME_H`, `POSE_FPS`, `PersonSpec`, `newTracker`, `feed` |

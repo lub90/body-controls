@@ -47,3 +47,14 @@ export const ACTION_TUNABLES: Record<'bite' | 'hit', Record<string, Range>> = {
     cooldownSeconds: [0.1, 2, 0.05],
   },
 };
+
+/** Sliders for the menu gestures: the swipe and the side choice (`config.swipe`, `config.sideChoice`). */
+export const MENU_TUNABLES: Record<'swipe' | 'sideChoice', Record<string, Range>> = {
+  swipe: {
+    minSpeed: [0.5, 6, 0.1],
+    minDistance: [0.2, 2, 0.05],
+    windowSeconds: [0.1, 1, 0.05],
+    cooldownSeconds: [0.1, 2, 0.05],
+  },
+  sideChoice: { holdSeconds: [0.3, 3, 0.1] },
+};

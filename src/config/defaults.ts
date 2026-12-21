@@ -4,6 +4,8 @@ import type { ArmsUpConfig } from '../locomotion/armsUpDetector.js';
 import type { DuckConfig } from '../locomotion/duckDetector.js';
 import type { ActionsConfig } from '../locomotion/actionDetector.js';
 import type { TrackingConfig } from '../players/playerTracker.js';
+import type { SideChoiceConfig } from '../menu/sideChoice.js';
+import type { SwipeConfig } from '../menu/swipe.js';
 
 /**
  * Default settings, equal to Giddy Hop's tuned values.
@@ -139,6 +141,19 @@ export const DEFAULT_ARMS_UP: ArmsUpConfig = {
   lostSeconds: 0.5,
 };
 
+export const DEFAULT_SWIPE: SwipeConfig = {
+  // First guesses, to be tuned with recordings.
+  minSpeed: 2.5,
+  minDistance: 0.8,
+  windowSeconds: 0.35,
+  cooldownSeconds: 0.5,
+};
+
+export const DEFAULT_SIDE_CHOICE: SideChoiceConfig = {
+  /** As long as a dialog choice in the games (about a second, with a ring filling). */
+  holdSeconds: 1,
+};
+
 export const DEFAULT_ACTIONS: ActionsConfig = {
   // One-frame actions. First guesses, to be tuned with recordings.
   bite: {
@@ -176,6 +191,8 @@ export function defaultBodyControlsConfig() {
     actions: DEFAULT_ACTIONS,
     duck: DEFAULT_DUCK,
     armsUp: DEFAULT_ARMS_UP,
+    swipe: DEFAULT_SWIPE,
+    sideChoice: DEFAULT_SIDE_CHOICE,
   });
 }
 

@@ -112,6 +112,7 @@ export class PlayerTracker<A extends PoseAnalyzer = PoseAnalyzer> {
   lastDropped = 0;
 
   private nextUid = 1;
+  private limit: number | null = null;
   private pending: Pending[] = [];
 
   constructor(
@@ -119,7 +120,17 @@ export class PlayerTracker<A extends PoseAnalyzer = PoseAnalyzer> {
   ) {}
 
   get isFull(): boolean {
-    return this.slots.length >= this.opts.maxPlayers;
+    return this.slots.length >= this.maxPlayers;
+  }
+
+  /** How many may sign in; changed with setMaxPlayers (e.g. one in the menu, two before a mission). */
+  get maxPlayers(): number {
+    return this.limit ?? this.opts.maxPlayers;
+  }
+
+  /** Changes how many may sign in. Nobody is signed out: lowering it only stops new sign-ins. */
+  setMaxPlayers(n: number): void {
+    this.limit = n;
   }
 
   /** Processes one pose frame and returns completed arm gestures of registered players. */
