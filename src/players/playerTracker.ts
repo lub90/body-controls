@@ -81,6 +81,11 @@ export interface TrackingConfig {
   candidateKeepSeconds: number;
   /** Arm up/down changes shorter than this are ignored. */
   armFlickerSeconds: number;
+  /**
+   * How long a signed-in player must hold one arm up for "one" (default `registerHoldSeconds`). Longer than that
+   * lets "both arms" win when a child raises the arms one after the other. Signing in keeps `registerHoldSeconds`.
+   */
+  oneArmHoldSeconds?: number;
 }
 
 export interface TrackerOptions<A extends PoseAnalyzer = PoseAnalyzer> {
@@ -153,7 +158,7 @@ export class PlayerTracker<A extends PoseAnalyzer = PoseAnalyzer> {
     const events: SlotEvent<A>[] = [];
     for (const slot of this.slots) {
       if (!slot.pose) continue;
-      const action = slot.arms.update(raisedArmCount(slot.pose), t, hold, flicker);
+      const action = slot.arms.update(raisedArmCount(slot.pose), t, hold, flicker, this.opts.tracking.oneArmHoldSeconds ?? hold);
       if (action) events.push({ slot, action });
     }
 

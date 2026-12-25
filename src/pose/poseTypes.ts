@@ -103,11 +103,15 @@ export function bodyMetrics(pose: DetectedPose): BodyMetrics | null {
   return { shoulderMid, hipMid, torsoLength, shoulderWidth: Math.max(shoulderWidth, torsoLength * 0.3) };
 }
 
-/** Number of wrists above the nose (or, without a nose, clearly above the shoulders). */
+/**
+ * Number of arms raised: wrists above the nose (or, without a nose, clearly above the shoulders); an arm whose wrist is
+ * not seen counts by its elbow.
+ */
 export function raisedArmCount(pose: DetectedPose): 0 | 1 | 2 {
   const k = pose.keypoints;
-  const wrists = [k.left_wrist, k.right_wrist].filter((w): w is Keypoint => !!w);
-  if (wrists.length === 0) return 0;
+  // A wrist decides; an arm stretched up so high that its hand leaves the picture counts by its elbow.
+  const arms = [k.left_wrist ?? k.left_elbow, k.right_wrist ?? k.right_elbow].filter((w): w is Keypoint => !!w);
+  if (arms.length === 0) return 0;
   let limit: number | null = k.nose?.y ?? null;
   if (limit === null) {
     const m = bodyMetrics(pose);
@@ -115,7 +119,7 @@ export function raisedArmCount(pose: DetectedPose): 0 | 1 | 2 {
     limit = m.shoulderMid.y - m.torsoLength * 0.4;
   }
   const lim = limit;
-  return wrists.filter((w) => w.y < lim).length as 0 | 1 | 2;
+  return arms.filter((w) => w.y < lim).length as 0 | 1 | 2;
 }
 
 /** At least one arm raised. */

@@ -11,6 +11,8 @@ export type ArmAction = 'one' | 'both';
  *   can fire, so one long raise never counts twice.
  * - Changes of the arm count shorter than `flicker` seconds are ignored, so a
  *   wrist missed by the pose model for a frame or two does not restart the hold.
+ * - One arm may need longer than both (`oneHold`): a child who means "both arms"
+ *   but raises them one after the other then still gets "both", not "one".
  */
 export class ArmGestureDetector {
   /** Arm count currently being held (0 when idle or waiting for release). */
@@ -43,7 +45,11 @@ export class ArmGestureDetector {
     this.differentSince = null;
   }
 
-  update(raw: 0 | 1 | 2, t: number, hold: number, flicker = 0): ArmAction | null {
+  /**
+   * @param hold how long the arm count must hold before it fires
+   * @param oneHold how long one arm must hold (default `hold`); longer gives a second arm time to come up
+   */
+  update(raw: 0 | 1 | 2, t: number, hold: number, flicker = 0, oneHold = hold): ArmAction | null {
     const arms = this.filter(raw, t, flicker);
     if (arms === 0) {
       this.needsRelease = false;
@@ -61,7 +67,7 @@ export class ArmGestureDetector {
       // Counted from when the new arm count actually started.
       this.since = Math.min(t, this.stableSince);
     }
-    this.progress = Math.min(1, (t - this.since) / hold);
+    this.progress = Math.min(1, (t - this.since) / (arms === 1 ? oneHold : hold));
     if (this.progress < 1) return null;
 
     this.needsRelease = true;
