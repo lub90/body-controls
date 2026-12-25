@@ -1,6 +1,6 @@
 {
   "name": "body-controls",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Body controls for webcam games: camera, MoveNet multi-pose, player sign-in by raising an arm, menu gestures, leaning, hopping, running on the spot, jumping, bite and hit.",
   "license": "MIT",
   "author": "lub90",
